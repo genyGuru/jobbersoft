@@ -1,0 +1,23 @@
+{
+  "name": "jobbersoft",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "echo Run: npm run dev:web  and  npm run dev:admin  (two terminals)",
+    "dev:web": "npm run dev -w @jobbersoft/web",
+    "dev:admin": "npm run dev -w @jobbersoft/admin",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "db:generate": "npm run db:generate -w @jobbersoft/database",
+    "db:migrate": "npm run db:migrate -w @jobbersoft/database",
+    "db:push": "npm run db:push -w @jobbersoft/database",
+    "db:seed": "npm run db:seed -w @jobbersoft/database"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  }
+}

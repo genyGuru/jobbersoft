@@ -1,0 +1,40 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@jobbersoft/database";
+import { updateJob, deleteJob } from "@/lib/actions/jobs";
+import { JobForm } from "@/components/job-form";
+import { DeleteJobButton } from "@/components/delete-job-button";
+
+type Props = { params: Promise<{ id: string }> };
+
+export default async function EditJobPage({ params }: Props) {
+  const { id } = await params;
+  const job = await prisma.job.findUnique({ where: { id } });
+
+  if (!job) notFound();
+
+  const boundUpdate = updateJob.bind(null, id);
+
+  return (
+    <div className="max-w-2xl">
+      <h1 className="text-2xl font-bold">Edit job</h1>
+      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-6">
+        <JobForm
+          action={boundUpdate}
+          defaultValues={{
+            title: job.title,
+            slug: job.slug,
+            department: job.department,
+            location: job.location,
+            employmentType: job.employmentType,
+            descriptionMd: job.descriptionMd,
+            status: job.status,
+          }}
+          submitLabel="Save changes"
+        />
+      </div>
+      <form action={deleteJob.bind(null, id)} className="mt-6">
+        <DeleteJobButton />
+      </form>
+    </div>
+  );
+}

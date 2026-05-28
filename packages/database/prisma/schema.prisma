@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  jobs         Job[]
+}
+
+model Job {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  department     String
+  location       String
+  employmentType String
+  descriptionMd  String
+  status         String        @default("DRAFT")
+  publishedAt    DateTime?
+  createdById    String?
+  createdBy      User?         @relation(fields: [createdById], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  applications   Application[]
+
+  @@index([status])
+  @@index([publishedAt])
+}
+
+model Application {
+  id          String   @id @default(cuid())
+  jobId       String
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  resumePath  String
+  linkedinUrl String?
+  coverLetter String?
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+
+  @@index([jobId])
+  @@index([status])
+  @@index([createdAt])
+}

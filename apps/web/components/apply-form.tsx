@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+type ApplyFormProps = {
+  jobSlug: string;
+  jobTitle: string;
+};
+
+type FieldErrors = Record<string, string>;
+
+export function ApplyForm({ jobSlug, jobTitle }: ApplyFormProps) {
+  const router = useRouter();
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrors({});
+    setFormError(null);
+    setSubmitting(true);
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    formData.set("jobSlug", jobSlug);
+
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.fieldErrors) {
+          setErrors(data.fieldErrors);
+        } else {
+          setFormError(data.error ?? "Something went wrong. Please try again.");
+        }
+        return;
+      }
+
+      router.push(`/careers/${jobSlug}/apply/success`);
+    } catch {
+      setFormError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function field(name: string, label: string, opts?: { required?: boolean; type?: string }) {
+    const err = errors[name];
+    return (
+      <div>
+        <label htmlFor={name} className="block text-sm font-medium text-slate-700">
+          {label}
+          {opts?.required && <span className="text-red-500"> *</span>}
+        </label>
+        <input
+          id={name}
+          name={name}
+          type={opts?.type ?? "text"}
+          required={opts?.required}
+          className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500 ${
+            err ? "border-red-400" : "border-slate-300"
+          }`}
+        />
+        {err && <p className="mt-1 text-sm text-red-600">{err}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <p className="text-sm text-slate-600">
+        Applying for <strong>{jobTitle}</strong>
+      </p>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        {field("firstName", "First name", { required: true })}
+        {field("lastName", "Last name", { required: true })}
+      </div>
+      {field("email", "Email", { required: true, type: "email" })}
+      {field("phone", "Phone")}
+      {field("linkedinUrl", "LinkedIn URL", { type: "url" })}
+
+      <div>
+        <label htmlFor="coverLetter" className="block text-sm font-medium text-slate-700">
+          Cover letter / message
+        </label>
+        <textarea
+          id="coverLetter"
+          name="coverLetter"
+          rows={4}
+          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+        />
+        {errors.coverLetter && (
+          <p className="mt-1 text-sm text-red-600">{errors.coverLetter}</p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="resume" className="block text-sm font-medium text-slate-700">
+          Resume (PDF) <span className="text-red-500">*</span>
+        </label>
+        <input
+          id="resume"
+          name="resume"
+          type="file"
+          accept="application/pdf,.pdf"
+          required
+          className={`mt-1 w-full text-sm ${errors.resume ? "text-red-600" : ""}`}
+        />
+        <p className="mt-1 text-xs text-slate-500">PDF only, max 5 MB</p>
+        {errors.resume && <p className="mt-1 text-sm text-red-600">{errors.resume}</p>}
+      </div>
+
+      {formError && (
+        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</p>
+      )}
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-lg bg-brand-600 px-6 py-3 font-medium text-white transition hover:bg-brand-700 disabled:opacity-60 sm:w-auto"
+      >
+        {submitting ? "Submitting…" : "Submit application"}
+      </button>
+    </form>
+  );
+}

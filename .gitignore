@@ -1,0 +1,14 @@
+node_modules
+.pnpm-store
+.next
+.turbo
+dist
+*.db
+*.db-journal
+data/
+uploads/
+.env
+.env.local
+.env*.local
+*.log
+.DS_Store
