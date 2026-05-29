@@ -12,6 +12,27 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function locationMeta(location: string): { workMode: string | null; country: string | null } {
+  const lower = location.toLowerCase();
+  if (location === "Remote") return { workMode: "REMOTE", country: null };
+  if (lower.includes("hybrid")) {
+    if (lower.includes("uk")) return { workMode: "HYBRID", country: "UK" };
+    if (lower.includes("on")) return { workMode: "HYBRID", country: "CA" };
+    return { workMode: "HYBRID", country: "US" };
+  }
+  if (lower.includes("remote")) {
+    if (lower.includes("uk")) return { workMode: "REMOTE", country: "UK" };
+    if (lower.includes("germany")) return { workMode: "REMOTE", country: "DE" };
+    return { workMode: "REMOTE", country: "US" };
+  }
+  if (lower.includes("uk")) return { workMode: "ONSITE", country: "UK" };
+  if (lower.includes("germany")) return { workMode: "ONSITE", country: "DE" };
+  if (lower.includes("toronto") || lower.includes("on")) {
+    return { workMode: "ONSITE", country: "CA" };
+  }
+  return { workMode: "ONSITE", country: "US" };
+}
+
 const departments = [
   "Engineering",
   "Design",
@@ -164,8 +185,15 @@ function generateJobs() {
     title: string;
     department: string;
     location: string;
-    employmentType: string;
+    workMode: string | null;
+    country: string | null;
+    employmentType: string | null;
+    salaryMin: number | null;
+    salaryMax: number | null;
+    salaryCurrency: string | null;
     status: string;
+    viewCount: number;
+    closesAt: Date | null;
     publishedAt: Date | null;
     descriptionMd: string;
     questions: SeedQuestion[];
@@ -179,10 +207,31 @@ function generateJobs() {
     const roles = roleTemplates[department];
     const title = roles[index % roles.length];
     const location = locations[index % locations.length];
-    const employmentType =
-      title.toLowerCase().includes("intern")
-        ? "INTERNSHIP"
+    const { workMode, country } = locationMeta(location);
+    const employmentType = title.toLowerCase().includes("intern")
+      ? "INTERNSHIP"
+      : index % 5 === 0
+        ? null
         : employmentTypes[index % employmentTypes.length];
+
+    const salaryBands = [
+      { min: 90000, max: 130000, currency: "USD" },
+      { min: 70000, max: 95000, currency: "USD" },
+      { min: 55000, max: 75000, currency: "GBP" },
+      { min: 80000, max: 110000, currency: "EUR" },
+    ];
+    const salary =
+      index % 4 === 0
+        ? { salaryMin: null, salaryMax: null, salaryCurrency: null }
+        : (() => {
+            const band = salaryBands[index % salaryBands.length];
+            return {
+              salaryMin: band.min,
+              salaryMax: band.max,
+              salaryCurrency: band.currency,
+            };
+          })();
+
     const status = statuses[index % statuses.length];
 
     let baseSlug = slugify(title);
@@ -201,8 +250,18 @@ function generateJobs() {
       title,
       department,
       location,
+      workMode,
+      country,
       employmentType,
+      ...salary,
       status,
+      viewCount: status === "OPEN" ? 40 + index * 17 : index * 3,
+      closesAt:
+        status === "OPEN"
+          ? new Date(Date.now() + (7 + (index % 21)) * 86_400_000)
+          : status === "CLOSED"
+            ? new Date(Date.now() - (3 + (index % 10)) * 86_400_000)
+            : null,
       publishedAt: status === "OPEN" ? new Date(Date.now() - index * 86400000) : null,
       descriptionMd: buildDescription(title, department, location),
       questions: index % 3 === 0 ? questionsForRole(title, department) : [],
@@ -242,9 +301,16 @@ async function main() {
         title: job.title,
         department: job.department,
         location: job.location,
+        workMode: job.workMode,
+        country: job.country,
         employmentType: job.employmentType,
+        salaryMin: job.salaryMin,
+        salaryMax: job.salaryMax,
+        salaryCurrency: job.salaryCurrency,
         descriptionMd: job.descriptionMd,
         status: job.status,
+        viewCount: job.viewCount,
+        closesAt: job.closesAt,
         publishedAt: job.publishedAt,
         createdById: admin.id,
         questions: {

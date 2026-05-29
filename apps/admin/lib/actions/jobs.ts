@@ -42,9 +42,15 @@ function parseJobForm(formData: FormData) {
     slug: rawSlug || slugify(String(title ?? "")),
     department: formData.get("department"),
     location: formData.get("location"),
-    employmentType: formData.get("employmentType"),
+    workMode: formData.get("workMode") ?? "",
+    country: formData.get("country") ?? "",
+    employmentType: formData.get("employmentType") ?? "",
+    salaryMin: formData.get("salaryMin"),
+    salaryMax: formData.get("salaryMax"),
+    salaryCurrency: formData.get("salaryCurrency"),
     descriptionMd: formData.get("descriptionMd"),
     status: formData.get("status"),
+    closesAt: formData.get("closesAt") ?? "",
   });
 }
 
@@ -107,7 +113,7 @@ export async function createJob(
   }
 
   const data = parsed.data;
-  const slug = await resolveUniqueSlug(data.slug);
+  const slug = await resolveUniqueSlug(data.slug || slugify(data.title));
 
   const job = await prisma.job.create({
     data: {
@@ -144,6 +150,7 @@ export async function updateJob(
   }
 
   const data = parsed.data;
+  const slug = data.slug || slugify(data.title);
   const existing = await prisma.job.findFirst({
     where: { slug: data.slug, NOT: { id } },
   });

@@ -1,7 +1,13 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import type { JobQuestion } from "@prisma/client";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+/** Bump when Prisma schema changes so dev HMR does not keep an outdated client. */
+const PRISMA_SCHEMA_VERSION = "20250529-job-filters";
+
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+  prismaSchemaVersion?: string;
+};
 
 function jobQuestionHasOptionsField(): boolean {
   return Prisma.dmmf.datamodel.models
@@ -15,11 +21,32 @@ function applicationHasAnswersField(): boolean {
     ?.fields.some((field) => field.name === "answers") ?? false;
 }
 
+function jobHasSalaryFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Job")
+    ?.fields.some((field) => field.name === "salaryMin") ?? false;
+}
+
+function jobHasStatsFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Job")
+    ?.fields.some((field) => field.name === "viewCount") ?? false;
+}
+
+function jobHasFilterFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Job")
+    ?.fields.some((field) => field.name === "workMode") ?? false;
+}
+
 function isPrismaClientCurrent(client: PrismaClient): boolean {
   return (
     "jobQuestion" in client &&
     jobQuestionHasOptionsField() &&
-    applicationHasAnswersField()
+    applicationHasAnswersField() &&
+    jobHasSalaryFields() &&
+    jobHasStatsFields() &&
+    jobHasFilterFields()
   );
 }
 
@@ -31,9 +58,12 @@ function createPrismaClient() {
 
 function getPrismaClient(): PrismaClient {
   const cached = globalForPrisma.prisma;
+  const cacheValid =
+    cached &&
+    globalForPrisma.prismaSchemaVersion === PRISMA_SCHEMA_VERSION &&
+    isPrismaClientCurrent(cached);
 
-  // After schema changes, Next.js dev may keep an old client in globalThis.
-  if (cached && isPrismaClientCurrent(cached)) {
+  if (cacheValid) {
     return cached;
   }
 
@@ -45,6 +75,7 @@ function getPrismaClient(): PrismaClient {
 
   if (process.env.NODE_ENV !== "production") {
     globalForPrisma.prisma = client;
+    globalForPrisma.prismaSchemaVersion = PRISMA_SCHEMA_VERSION;
   }
 
   return client;
@@ -83,6 +114,13 @@ export function listJobQuestions(jobId: string): Promise<JobQuestion[]> {
   return (prisma as PrismaWithJobQuestion).jobQuestion.findMany({
     where: { jobId },
     orderBy: { sortOrder: "asc" },
+  });
+}
+
+export function incrementJobViewCount(jobId: string) {
+  return prisma.job.update({
+    where: { id: jobId },
+    data: { viewCount: { increment: 1 } },
   });
 }
 

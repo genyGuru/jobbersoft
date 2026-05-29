@@ -30,6 +30,14 @@ npm run dev:web    # http://localhost:3000
 npm run dev:admin  # http://localhost:3001
 ```
 
+If you see **`Cannot find module './XXX.js'`** after editing code (stale Next.js cache), stop the dev server and run:
+
+```bash
+npm run dev:web:clean    # or dev:admin:clean
+```
+
+Or clear cache only: `npm run clean:next`
+
 | App | URL | Purpose |
 |-----|-----|---------|
 | **web** | http://localhost:3000 | Public careers & apply |
@@ -59,6 +67,8 @@ docs/              Architecture & requirements
 | Command | Description |
 |---------|-------------|
 | `npm run dev:web` / `dev:admin` | Run careers or admin app |
+| `npm run dev:web:clean` / `dev:admin:clean` | Delete `.next` cache, then start dev (fixes missing chunk errors) |
+| `npm run clean:next` | Remove `.next` in both apps |
 | `npm run build` | Build all apps |
 | `npm run db:push` | Apply schema to SQLite |
 | `npm run db:reset` | Wipe DB and reseed (30 sample jobs) |

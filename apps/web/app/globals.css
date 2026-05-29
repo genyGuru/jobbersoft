@@ -9,6 +9,11 @@
   --color-brand-900: #1e3a8a;
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }

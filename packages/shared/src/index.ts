@@ -1,5 +1,7 @@
 export * from "./constants";
 export * from "./job-question";
+export * from "./pagination";
+export * from "./salary";
 export * from "./slug";
 export * from "./upload";
 export * from "./schemas/job";
