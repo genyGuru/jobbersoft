@@ -19,6 +19,12 @@ export async function getOpenJobs() {
 export async function getOpenJobBySlug(slug: string) {
   return prisma.job.findFirst({
     where: { slug, status: "OPEN" },
+    include: {
+      questions: {
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, label: true, type: true, required: true, options: true },
+      },
+    },
   });
 }
 

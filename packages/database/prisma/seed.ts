@@ -3,13 +3,229 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/[\s_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+const departments = [
+  "Engineering",
+  "Design",
+  "Product",
+  "Marketing",
+  "Sales",
+  "Customer Success",
+  "Operations",
+  "Finance",
+  "Legal",
+  "People",
+] as const;
+
+const locations = [
+  "Remote",
+  "New York, NY (Hybrid)",
+  "San Francisco, CA (Hybrid)",
+  "Austin, TX",
+  "Chicago, IL",
+  "London, UK (Remote)",
+  "Toronto, ON (Hybrid)",
+  "Berlin, Germany (Remote)",
+] as const;
+
+const employmentTypes = [
+  "FULL_TIME",
+  "PART_TIME",
+  "CONTRACT",
+  "INTERNSHIP",
+] as const;
+
+const statuses = ["OPEN", "OPEN", "OPEN", "DRAFT", "CLOSED"] as const;
+
+const roleTemplates: Record<(typeof departments)[number], string[]> = {
+  Engineering: [
+    "Software Engineer",
+    "Senior Software Engineer",
+    "Staff Engineer",
+    "Frontend Engineer",
+    "Backend Engineer",
+    "Full Stack Engineer",
+    "DevOps Engineer",
+    "QA Engineer",
+    "Mobile Engineer",
+    "Platform Engineer",
+    "Security Engineer",
+    "Engineering Manager",
+  ],
+  Design: ["Product Designer", "Senior Product Designer", "UX Researcher", "Visual Designer"],
+  Product: ["Product Manager", "Senior Product Manager", "Technical Program Manager"],
+  Marketing: ["Content Marketing Manager", "Growth Marketer", "Brand Designer"],
+  Sales: ["Account Executive", "Sales Development Representative", "Sales Engineer"],
+  "Customer Success": ["Customer Success Manager", "Implementation Specialist", "Support Engineer"],
+  Operations: ["Operations Coordinator", "Business Operations Manager"],
+  Finance: ["Financial Analyst", "Accounting Specialist"],
+  Legal: ["Counsel", "Compliance Analyst"],
+  People: ["Recruiter", "People Operations Specialist", "HR Coordinator"],
+};
+
+function buildDescription(title: string, department: string, location: string): string {
+  return `## About the role
+
+Join Jobbersoft as a **${title}** on our ${department} team.
+
+## Location
+
+${location}
+
+## What you'll do
+
+- Contribute to our careers platform and hiring products
+- Collaborate across teams to deliver excellent candidate and recruiter experiences
+- Help shape how Jobbersoft scales its team and culture
+
+## What we're looking for
+
+- Relevant experience in ${department.toLowerCase()}
+- Strong communication and ownership
+- Passion for building thoughtful, user-friendly software`;
+}
+
+type SeedQuestion = {
+  label: string;
+  type: "TEXT" | "TEXTAREA" | "YES_NO" | "SELECT" | "MULTI_SELECT";
+  required: boolean;
+  options?: string[];
+};
+
+function questionsForRole(title: string, department: string): SeedQuestion[] {
+  const common: SeedQuestion[] = [
+    {
+      label: "Are you legally authorized to work in your location of residence?",
+      type: "YES_NO",
+      required: true,
+    },
+    {
+      label: "Preferred work arrangement",
+      type: "SELECT",
+      required: true,
+      options: ["Remote", "Hybrid", "On-site"],
+    },
+  ];
+
+  if (department === "Engineering") {
+    return [
+      ...common,
+      {
+        label: "Which areas are you strongest in? (select all that apply)",
+        type: "MULTI_SELECT",
+        required: true,
+        options: ["Frontend", "Backend", "Mobile", "DevOps", "Data"],
+      },
+      {
+        label: "Describe a technical project you're proud of.",
+        type: "TEXTAREA",
+        required: true,
+      },
+    ];
+  }
+
+  if (department === "Sales" || department === "Customer Success") {
+    return [
+      ...common,
+      {
+        label: "Years of client-facing experience",
+        type: "SELECT",
+        required: true,
+        options: ["0-1", "2-4", "5+"],
+      },
+    ];
+  }
+
+  if (title.toLowerCase().includes("intern")) {
+    return [
+      ...common,
+      {
+        label: "What is your expected graduation date?",
+        type: "TEXT",
+        required: true,
+      },
+    ];
+  }
+
+  return common;
+}
+
+function generateJobs() {
+  const jobs: Array<{
+    slug: string;
+    title: string;
+    department: string;
+    location: string;
+    employmentType: string;
+    status: string;
+    publishedAt: Date | null;
+    descriptionMd: string;
+    questions: SeedQuestion[];
+  }> = [];
+
+  const usedSlugs = new Set<string>();
+  let index = 0;
+
+  while (jobs.length < 30) {
+    const department = departments[index % departments.length];
+    const roles = roleTemplates[department];
+    const title = roles[index % roles.length];
+    const location = locations[index % locations.length];
+    const employmentType =
+      title.toLowerCase().includes("intern")
+        ? "INTERNSHIP"
+        : employmentTypes[index % employmentTypes.length];
+    const status = statuses[index % statuses.length];
+
+    let baseSlug = slugify(title);
+    if (index > 0 && usedSlugs.has(baseSlug)) {
+      baseSlug = `${baseSlug}-${index + 1}`;
+    }
+    let slug = baseSlug;
+    let suffix = 2;
+    while (usedSlugs.has(slug)) {
+      slug = `${baseSlug}-${suffix++}`;
+    }
+    usedSlugs.add(slug);
+
+    jobs.push({
+      slug,
+      title,
+      department,
+      location,
+      employmentType,
+      status,
+      publishedAt: status === "OPEN" ? new Date(Date.now() - index * 86400000) : null,
+      descriptionMd: buildDescription(title, department, location),
+      questions: index % 3 === 0 ? questionsForRole(title, department) : [],
+    });
+
+    index++;
+  }
+
+  return jobs;
+}
+
 async function main() {
+  console.log("Resetting database…");
+
+  await prisma.application.deleteMany();
+  await prisma.jobQuestion.deleteMany();
+  await prisma.job.deleteMany();
+  await prisma.user.deleteMany();
+
   const passwordHash = await bcrypt.hash("admin123", 10);
 
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@jobbersoft.com" },
-    update: { passwordHash, name: "Jobbersoft Admin", role: "ADMIN" },
-    create: {
+  const admin = await prisma.user.create({
+    data: {
       email: "admin@jobbersoft.com",
       name: "Jobbersoft Admin",
       passwordHash,
@@ -17,73 +233,42 @@ async function main() {
     },
   });
 
-  const jobs = [
-    {
-      slug: "senior-software-engineer",
-      title: "Senior Software Engineer",
-      department: "Engineering",
-      location: "Remote",
-      employmentType: "FULL_TIME",
-      status: "OPEN",
-      publishedAt: new Date(),
-      descriptionMd: `## About the role
-
-We're looking for a Senior Software Engineer to help build Jobbersoft's careers platform and internal tools.
-
-## What you'll do
-
-- Design and ship features in our Next.js monorepo
-- Collaborate with product on candidate and recruiter experiences
-- Improve reliability, performance, and developer experience
-
-## What we're looking for
-
-- 5+ years building web applications
-- Strong TypeScript and React experience
-- Comfort with SQL and API design`,
-    },
-    {
-      slug: "product-designer",
-      title: "Product Designer",
-      department: "Design",
-      location: "New York, NY (Hybrid)",
-      employmentType: "FULL_TIME",
-      status: "OPEN",
-      publishedAt: new Date(),
-      descriptionMd: `## About the role
-
-Shape intuitive hiring experiences for candidates and recruiters.
-
-## Responsibilities
-
-- End-to-end UX for careers and admin flows
-- Partner with engineering on accessible, polished UI
-- Maintain and evolve our design system`,
-    },
-    {
-      slug: "engineering-intern",
-      title: "Engineering Intern",
-      department: "Engineering",
-      location: "Remote",
-      employmentType: "INTERNSHIP",
-      status: "DRAFT",
-      descriptionMd: `## Summer internship
-
-Join our engineering team for a hands-on internship building real product features.`,
-    },
-  ];
+  const jobs = generateJobs();
 
   for (const job of jobs) {
-    await prisma.job.upsert({
-      where: { slug: job.slug },
-      update: { ...job, createdById: admin.id },
-      create: { ...job, createdById: admin.id },
+    await prisma.job.create({
+      data: {
+        slug: job.slug,
+        title: job.title,
+        department: job.department,
+        location: job.location,
+        employmentType: job.employmentType,
+        descriptionMd: job.descriptionMd,
+        status: job.status,
+        publishedAt: job.publishedAt,
+        createdById: admin.id,
+        questions: {
+          create: job.questions.map((q, sortOrder) => ({
+            sortOrder,
+            label: q.label,
+            type: q.type,
+            required: q.required,
+            options: JSON.stringify(q.options ?? []),
+          })),
+        },
+      },
     });
   }
 
+  const openCount = jobs.filter((j) => j.status === "OPEN").length;
+  const draftCount = jobs.filter((j) => j.status === "DRAFT").length;
+  const closedCount = jobs.filter((j) => j.status === "CLOSED").length;
+  const withQuestions = jobs.filter((j) => j.questions.length > 0).length;
+
   console.log("Seed complete:");
   console.log("  Admin: admin@jobbersoft.com / admin123");
-  console.log("  Jobs: 2 open, 1 draft");
+  console.log(`  Jobs: ${jobs.length} total (${openCount} open, ${draftCount} draft, ${closedCount} closed)`);
+  console.log(`  Jobs with custom questions: ${withQuestions}`);
 }
 
 main()

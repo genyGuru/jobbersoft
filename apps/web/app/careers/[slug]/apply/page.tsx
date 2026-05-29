@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { parseQuestionOptions } from "@jobbersoft/shared/job-question";
 import { getOpenJobBySlug } from "@/lib/jobs";
 import { ApplyForm } from "@/components/apply-form";
 
@@ -13,6 +14,14 @@ export default async function ApplyPage({ params }: Props) {
     notFound();
   }
 
+  const questions = job.questions.map((q) => ({
+    id: q.id,
+    label: q.label,
+    type: q.type,
+    required: q.required,
+    options: parseQuestionOptions(q.options),
+  }));
+
   return (
     <div className="max-w-xl">
       <Link href={`/careers/${slug}`} className="text-sm text-brand-600 hover:underline">
@@ -20,7 +29,7 @@ export default async function ApplyPage({ params }: Props) {
       </Link>
       <h1 className="mt-4 text-2xl font-bold">Apply</h1>
       <div className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
-        <ApplyForm jobSlug={job.slug} jobTitle={job.title} />
+        <ApplyForm jobSlug={job.slug} jobTitle={job.title} questions={questions} />
       </div>
     </div>
   );

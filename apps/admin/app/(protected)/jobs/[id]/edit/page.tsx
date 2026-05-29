@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@jobbersoft/database";
+import { parseQuestionOptions, type QuestionType } from "@jobbersoft/shared";
 import { updateJob, deleteJob } from "@/lib/actions/jobs";
 import { JobForm } from "@/components/job-form";
 import { DeleteJobButton } from "@/components/delete-job-button";
@@ -8,7 +9,10 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function EditJobPage({ params }: Props) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({ where: { id } });
+  const job = await prisma.job.findUnique({
+    where: { id },
+    include: { questions: { orderBy: { sortOrder: "asc" } } },
+  });
 
   if (!job) notFound();
 
@@ -28,6 +32,12 @@ export default async function EditJobPage({ params }: Props) {
             employmentType: job.employmentType,
             descriptionMd: job.descriptionMd,
             status: job.status,
+            questions: job.questions.map((q) => ({
+              label: q.label,
+              type: q.type as QuestionType,
+              required: q.required,
+              options: parseQuestionOptions(q.options),
+            })),
           }}
           submitLabel="Save changes"
         />

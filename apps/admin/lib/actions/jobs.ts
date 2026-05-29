@@ -3,22 +3,87 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@jobbersoft/database";
-import { jobFormSchema, slugify } from "@jobbersoft/shared";
+import {
+  jobFormSchema,
+  jobQuestionsSchema,
+  slugify,
+  slugWithSuffix,
+  serializeQuestionOptions,
+  type JobQuestionInput,
+} from "@jobbersoft/shared";
 
 export type JobActionState = {
   errors?: Record<string, string>;
   message?: string;
 };
 
+async function resolveUniqueSlug(baseSlug: string, excludeId?: string): Promise<string> {
+  const base = slugify(baseSlug) || "job";
+
+  for (let n = 1; n < 1000; n++) {
+    const candidate = slugWithSuffix(base, n);
+    const existing = await prisma.job.findFirst({
+      where: excludeId
+        ? { slug: candidate, NOT: { id: excludeId } }
+        : { slug: candidate },
+    });
+    if (!existing) return candidate;
+  }
+
+  throw new Error("Could not generate a unique slug");
+}
+
 function parseJobForm(formData: FormData) {
+  const title = formData.get("title");
+  const rawSlug = String(formData.get("slug") ?? "").trim();
+
   return jobFormSchema.safeParse({
-    title: formData.get("title"),
-    slug: formData.get("slug") || slugify(String(formData.get("title") ?? "")),
+    title,
+    slug: rawSlug || slugify(String(title ?? "")),
     department: formData.get("department"),
     location: formData.get("location"),
     employmentType: formData.get("employmentType"),
     descriptionMd: formData.get("descriptionMd"),
     status: formData.get("status"),
+  });
+}
+
+function parseQuestions(formData: FormData): {
+  questions: JobQuestionInput[];
+  error?: string;
+} {
+  const raw = formData.get("questionsJson");
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { questions: [] };
+  }
+
+  try {
+    const parsed = jobQuestionsSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      return { questions: [], error: parsed.error.issues[0]?.message ?? "Invalid questions" };
+    }
+    return {
+      questions: parsed.data.filter((q) => q.label.trim().length > 0),
+    };
+  } catch {
+    return { questions: [], error: "Invalid questions format" };
+  }
+}
+
+async function saveJobQuestions(jobId: string, questions: JobQuestionInput[]) {
+  await prisma.jobQuestion.deleteMany({ where: { jobId } });
+
+  if (questions.length === 0) return;
+
+  await prisma.jobQuestion.createMany({
+    data: questions.map((q, index) => ({
+      jobId,
+      sortOrder: index,
+      label: q.label,
+      type: q.type,
+      options: serializeQuestionOptions(q.options ?? []),
+      required: q.required,
+    })),
   });
 }
 
@@ -36,18 +101,23 @@ export async function createJob(
     return { errors };
   }
 
-  const data = parsed.data;
-  const existing = await prisma.job.findUnique({ where: { slug: data.slug } });
-  if (existing) {
-    return { errors: { slug: "This slug is already in use" } };
+  const { questions, error: questionsError } = parseQuestions(formData);
+  if (questionsError) {
+    return { errors: { questions: questionsError } };
   }
 
-  await prisma.job.create({
+  const data = parsed.data;
+  const slug = await resolveUniqueSlug(data.slug);
+
+  const job = await prisma.job.create({
     data: {
       ...data,
+      slug,
       publishedAt: data.status === "OPEN" ? new Date() : null,
     },
   });
+
+  await saveJobQuestions(job.id, questions);
 
   revalidatePath("/jobs");
   redirect("/jobs");
@@ -68,6 +138,11 @@ export async function updateJob(
     return { errors };
   }
 
+  const { questions, error: questionsError } = parseQuestions(formData);
+  if (questionsError) {
+    return { errors: { questions: questionsError } };
+  }
+
   const data = parsed.data;
   const existing = await prisma.job.findFirst({
     where: { slug: data.slug, NOT: { id } },
@@ -86,6 +161,8 @@ export async function updateJob(
     where: { id },
     data: { ...data, publishedAt },
   });
+
+  await saveJobQuestions(id, questions);
 
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${id}/edit`);

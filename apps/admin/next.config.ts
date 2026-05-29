@@ -7,6 +7,7 @@ const sqlitePath = path
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@jobbersoft/database", "@jobbersoft/shared"],
+  serverExternalPackages: ["zod"],
   outputFileTracingRoot: path.join(__dirname, "../.."),
   env: {
     DATABASE_URL: `file:${sqlitePath}`,

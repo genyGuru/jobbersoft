@@ -18,8 +18,7 @@ Greenhouse-style careers site for **Jobbersoft**: public job listings + apply fl
 
 ```bash
 npm install
-npm run db:push
-npm run db:seed
+npm run db:reset    # wipe DB + seed (or db:push + db:seed)
 ```
 
 ## Development
@@ -59,11 +58,11 @@ docs/              Architecture & requirements
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Run web + admin |
-| `pnpm build` | Build all apps |
-| `pnpm db:push` | Apply schema to SQLite |
-| `pnpm db:migrate` | Create migration (dev) |
-| `pnpm db:seed` | Seed admin + sample jobs |
+| `npm run dev:web` / `dev:admin` | Run careers or admin app |
+| `npm run build` | Build all apps |
+| `npm run db:push` | Apply schema to SQLite |
+| `npm run db:reset` | Wipe DB and reseed (30 sample jobs) |
+| `npm run db:seed` | Seed without wipe |
 
 ## Documentation
 

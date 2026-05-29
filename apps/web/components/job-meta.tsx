@@ -1,4 +1,4 @@
-import { EMPLOYMENT_TYPE_LABELS, type EmploymentType } from "@jobbersoft/shared";
+import { EMPLOYMENT_TYPE_LABELS, type EmploymentType } from "@jobbersoft/shared/constants";
 
 type JobMetaProps = {
   department: string;

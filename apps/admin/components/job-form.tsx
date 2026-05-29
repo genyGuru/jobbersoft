@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   EMPLOYMENT_TYPES,
   EMPLOYMENT_TYPE_LABELS,
@@ -8,8 +8,16 @@ import {
   JOB_STATUS_LABELS,
   type EmploymentType,
   type JobStatus,
-} from "@jobbersoft/shared";
+} from "@jobbersoft/shared/constants";
+import { slugify } from "@jobbersoft/shared/slug";
 import type { JobActionState } from "@/lib/actions/jobs";
+import {
+  JobQuestionsEditor,
+  serializeQuestions,
+  toQuestionDrafts,
+  type QuestionDraft,
+} from "@/components/job-questions-editor";
+import type { JobQuestionInput } from "@jobbersoft/shared/job-question";
 
 type JobFormProps = {
   action: (prev: JobActionState, formData: FormData) => Promise<JobActionState>;
@@ -21,17 +29,84 @@ type JobFormProps = {
     employmentType: string;
     descriptionMd: string;
     status: string;
+    questions?: JobQuestionInput[];
   };
   submitLabel: string;
 };
 
 export function JobForm({ action, defaultValues, submitLabel }: JobFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
+  const isEdit = Boolean(defaultValues?.slug);
+
+  const [title, setTitle] = useState(defaultValues?.title ?? "");
+  const [slug, setSlug] = useState(defaultValues?.slug ?? "");
+  const [slugManual, setSlugManual] = useState(isEdit);
+  const [questions, setQuestions] = useState<QuestionDraft[]>(() =>
+    defaultValues?.questions ? toQuestionDrafts(defaultValues.questions) : [],
+  );
+
+  const questionsJson = JSON.stringify(serializeQuestions(questions));
+
+  useEffect(() => {
+    if (!slugManual) {
+      setSlug(slugify(title));
+    }
+  }, [title, slugManual]);
 
   return (
     <form action={formAction} className="space-y-5">
-      <Field label="Title" name="title" defaultValue={defaultValues?.title} error={state.errors?.title} required />
-      <Field label="Slug" name="slug" defaultValue={defaultValues?.slug} error={state.errors?.slug} hint="URL path, e.g. senior-engineer" required />
+      <div>
+        <label htmlFor="title" className="block text-sm font-medium text-slate-700">
+          Title
+        </label>
+        <input
+          id="title"
+          name="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        />
+        {state.errors?.title && (
+          <p className="mt-1 text-sm text-red-600">{state.errors.title}</p>
+        )}
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <label htmlFor="slug" className="block text-sm font-medium text-slate-700">
+            URL slug
+          </label>
+          {slugManual && !isEdit && (
+            <button
+              type="button"
+              onClick={() => setSlugManual(false)}
+              className="text-xs text-brand-600 hover:underline"
+            >
+              Auto-generate from title
+            </button>
+          )}
+        </div>
+        <input
+          id="slug"
+          name="slug"
+          value={slug}
+          onChange={(e) => {
+            setSlugManual(true);
+            setSlug(e.target.value);
+          }}
+          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {isEdit
+            ? "Changing the slug updates the public job URL."
+            : "Filled from the title. If taken, a number is added automatically (e.g. software-engineer-2)."}
+        </p>
+        {state.errors?.slug && (
+          <p className="mt-1 text-sm text-red-600">{state.errors.slug}</p>
+        )}
+      </div>
+
       <Field label="Department" name="department" defaultValue={defaultValues?.department} error={state.errors?.department} required />
       <Field label="Location" name="location" defaultValue={defaultValues?.location} error={state.errors?.location} required />
 
@@ -91,6 +166,13 @@ export function JobForm({ action, defaultValues, submitLabel }: JobFormProps) {
         )}
       </div>
 
+      <JobQuestionsEditor
+        questions={questions}
+        onChange={setQuestions}
+        error={state.errors?.questions}
+      />
+      <input type="hidden" name="questionsJson" value={questionsJson} readOnly />
+
       <button
         type="submit"
         disabled={pending}
@@ -107,14 +189,12 @@ function Field({
   name,
   defaultValue,
   error,
-  hint,
   required,
 }: {
   label: string;
   name: string;
   defaultValue?: string;
   error?: string;
-  hint?: string;
   required?: boolean;
 }) {
   return (
@@ -129,7 +209,6 @@ function Field({
         required={required}
         className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
       />
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
     </div>
   );

@@ -32,9 +32,23 @@ model Job {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   applications   Application[]
+  questions      JobQuestion[]
 
   @@index([status])
   @@index([publishedAt])
+}
+
+model JobQuestion {
+  id        String @id @default(cuid())
+  jobId     String
+  job       Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sortOrder Int
+  label     String
+  type      String @default("TEXT")
+  options   String @default("[]")
+  required  Boolean @default(false)
+
+  @@index([jobId])
 }
 
 model Application {
@@ -48,6 +62,7 @@ model Application {
   resumePath  String
   linkedinUrl String?
   coverLetter String?
+  answers     String   @default("{}")
   status      String   @default("NEW")
   createdAt   DateTime @default(now())
 

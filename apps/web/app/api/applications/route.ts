@@ -1,14 +1,23 @@
 import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
-import { prisma } from "@jobbersoft/database";
+import { createApplication, listJobQuestions, prisma } from "@jobbersoft/database";
 import {
   applicationFormSchema,
+} from "@jobbersoft/shared/schemas/application";
+import {
   ALLOWED_RESUME_MIME,
   MAX_RESUME_BYTES,
+} from "@jobbersoft/shared/constants";
+import {
   getUploadDir,
   resumeStorageKey,
-} from "@jobbersoft/shared";
+} from "@jobbersoft/shared/upload";
+import {
+  parseApplicationAnswers,
+  parseQuestionOptions,
+  type ApplicationQuestion,
+} from "@jobbersoft/shared/job-question";
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +39,16 @@ export async function POST(request: Request) {
       );
     }
 
+    const questions = await listJobQuestions(job.id);
+
+    const applicationQuestions: ApplicationQuestion[] = questions.map((q) => ({
+      id: q.id,
+      label: q.label,
+      type: q.type,
+      required: q.required,
+      options: parseQuestionOptions(q.options),
+    }));
+
     const data = applicationFormSchema.safeParse({
       firstName: formData.get("firstName"),
       lastName: formData.get("lastName"),
@@ -46,6 +65,14 @@ export async function POST(request: Request) {
         if (typeof key === "string") fieldErrors[key] = issue.message;
       }
       return NextResponse.json({ fieldErrors }, { status: 400 });
+    }
+
+    const { answers, fieldErrors: questionErrors } = parseApplicationAnswers(
+      applicationQuestions,
+      formData,
+    );
+    if (Object.keys(questionErrors).length > 0) {
+      return NextResponse.json({ fieldErrors: questionErrors }, { status: 400 });
     }
 
     const resume = formData.get("resume");
@@ -70,17 +97,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const application = await prisma.application.create({
-      data: {
-        jobId: job.id,
-        firstName: data.data.firstName,
-        lastName: data.data.lastName,
-        email: data.data.email,
-        phone: data.data.phone || null,
-        linkedinUrl: data.data.linkedinUrl || null,
-        coverLetter: data.data.coverLetter || null,
-        resumePath: "",
-      },
+    const application = await createApplication({
+      jobId: job.id,
+      firstName: data.data.firstName,
+      lastName: data.data.lastName,
+      email: data.data.email,
+      phone: data.data.phone || null,
+      linkedinUrl: data.data.linkedinUrl || null,
+      coverLetter: data.data.coverLetter || null,
+      answers: JSON.stringify(answers),
+      resumePath: "",
     });
 
     const key = resumeStorageKey(application.id);

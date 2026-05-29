@@ -5,9 +5,13 @@ export const jobFormSchema = z.object({
   title: z.string().min(1, "Title is required").max(200),
   slug: z
     .string()
-    .min(1, "Slug is required")
     .max(200)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens"),
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value),
+      "Use lowercase letters, numbers, and hyphens",
+    ),
   department: z.string().min(1, "Department is required").max(100),
   location: z.string().min(1, "Location is required").max(200),
   employmentType: z.enum(EMPLOYMENT_TYPES),

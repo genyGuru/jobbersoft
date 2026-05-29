@@ -5,7 +5,11 @@ import { prisma } from "@jobbersoft/database";
 import {
   APPLICATION_STATUSES,
   APPLICATION_STATUS_LABELS,
+  parseAnswersJson,
+  formatAnswerForDisplay,
+  parseQuestionOptions,
   type ApplicationStatus,
+  type QuestionType,
 } from "@jobbersoft/shared";
 import { updateApplicationStatus } from "@/lib/actions/applications";
 
@@ -15,10 +19,16 @@ export default async function ApplicationDetailPage({ params }: Props) {
   const { id } = await params;
   const application = await prisma.application.findUnique({
     where: { id },
-    include: { job: true },
+    include: {
+      job: {
+        include: { questions: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
   });
 
   if (!application) notFound();
+
+  const answers = parseAnswersJson(application.answers);
 
   return (
     <div className="max-w-2xl">
@@ -60,6 +70,22 @@ export default async function ApplicationDetailPage({ params }: Props) {
             <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">
               {application.coverLetter}
             </p>
+          </section>
+        )}
+
+        {application.job.questions.length > 0 && (
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Application questions</h2>
+            <dl className="mt-3 space-y-4 text-sm">
+              {application.job.questions.map((q) => (
+                <div key={q.id}>
+                  <dt className="font-medium text-slate-700">{q.label}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap text-slate-600">
+                    {formatAnswerForDisplay(q.type, answers[q.id] ?? "")}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         )}
 

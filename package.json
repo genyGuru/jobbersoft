@@ -14,6 +14,7 @@
     "db:generate": "npm run db:generate -w @jobbersoft/database",
     "db:migrate": "npm run db:migrate -w @jobbersoft/database",
     "db:push": "npm run db:push -w @jobbersoft/database",
+    "db:reset": "npm run db:reset -w @jobbersoft/database",
     "db:seed": "npm run db:seed -w @jobbersoft/database"
   },
   "devDependencies": {

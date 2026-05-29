@@ -2,15 +2,146 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { questionFieldName, type ApplicationQuestion } from "@jobbersoft/shared/job-question";
 
 type ApplyFormProps = {
   jobSlug: string;
   jobTitle: string;
+  questions: ApplicationQuestion[];
 };
 
 type FieldErrors = Record<string, string>;
 
-export function ApplyForm({ jobSlug, jobTitle }: ApplyFormProps) {
+const inputClass = (err?: string) =>
+  `mt-1 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500 ${
+    err ? "border-red-400" : "border-slate-300"
+  }`;
+
+function QuestionField({
+  question,
+  error,
+}: {
+  question: ApplicationQuestion;
+  error?: string;
+}) {
+  const name = questionFieldName(question.id);
+
+  switch (question.type) {
+    case "YES_NO":
+      return (
+        <fieldset>
+          <legend className="block text-sm font-medium text-slate-700">
+            {question.label}
+            {question.required && <span className="text-red-500"> *</span>}
+          </legend>
+          <div className="mt-2 flex gap-6">
+            {["Yes", "No"].map((option) => (
+              <label key={option} className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="radio"
+                  name={name}
+                  value={option}
+                  required={question.required}
+                  className="border-slate-300 text-brand-600"
+                />
+                {option}
+              </label>
+            ))}
+          </div>
+          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        </fieldset>
+      );
+
+    case "SELECT":
+      return (
+        <div>
+          <label htmlFor={name} className="block text-sm font-medium text-slate-700">
+            {question.label}
+            {question.required && <span className="text-red-500"> *</span>}
+          </label>
+          <select
+            id={name}
+            name={name}
+            required={question.required}
+            defaultValue=""
+            className={inputClass(error)}
+          >
+            <option value="" disabled>
+              Select an option
+            </option>
+            {question.options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        </div>
+      );
+
+    case "MULTI_SELECT":
+      return (
+        <fieldset>
+          <legend className="block text-sm font-medium text-slate-700">
+            {question.label}
+            {question.required && <span className="text-red-500"> *</span>}
+          </legend>
+          <div className="mt-2 space-y-2">
+            {question.options.map((option) => (
+              <label key={option} className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  name={name}
+                  value={option}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                {option}
+              </label>
+            ))}
+          </div>
+          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        </fieldset>
+      );
+
+    case "TEXTAREA":
+      return (
+        <div>
+          <label htmlFor={name} className="block text-sm font-medium text-slate-700">
+            {question.label}
+            {question.required && <span className="text-red-500"> *</span>}
+          </label>
+          <textarea
+            id={name}
+            name={name}
+            rows={4}
+            required={question.required}
+            className={inputClass(error)}
+          />
+          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        </div>
+      );
+
+    default:
+      return (
+        <div>
+          <label htmlFor={name} className="block text-sm font-medium text-slate-700">
+            {question.label}
+            {question.required && <span className="text-red-500"> *</span>}
+          </label>
+          <input
+            id={name}
+            name={name}
+            type="text"
+            required={question.required}
+            className={inputClass(error)}
+          />
+          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        </div>
+      );
+  }
+}
+
+export function ApplyForm({ jobSlug, jobTitle, questions }: ApplyFormProps) {
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -63,9 +194,7 @@ export function ApplyForm({ jobSlug, jobTitle }: ApplyFormProps) {
           name={name}
           type={opts?.type ?? "text"}
           required={opts?.required}
-          className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500 ${
-            err ? "border-red-400" : "border-slate-300"
-          }`}
+          className={inputClass(err)}
         />
         {err && <p className="mt-1 text-sm text-red-600">{err}</p>}
       </div>
@@ -101,9 +230,22 @@ export function ApplyForm({ jobSlug, jobTitle }: ApplyFormProps) {
         )}
       </div>
 
+      {questions.length > 0 && (
+        <div className="space-y-4 border-t border-slate-200 pt-5">
+          <h2 className="text-sm font-semibold text-slate-800">Additional questions</h2>
+          {questions.map((q) => (
+            <QuestionField
+              key={q.id}
+              question={q}
+              error={errors[questionFieldName(q.id)]}
+            />
+          ))}
+        </div>
+      )}
+
       <div>
         <label htmlFor="resume" className="block text-sm font-medium text-slate-700">
-          Resume (PDF) <span className="text-red-500">*</span>
+          Resume (PDF) <span className="text-red-500"> *</span>
         </label>
         <input
           id="resume"
