@@ -212,8 +212,8 @@ export function ApplyForm({ jobSlug, jobTitle, questions }: ApplyFormProps) {
         {field("lastName", "Last name", { required: true })}
       </div>
       {field("email", "Email", { required: true, type: "email" })}
-      {field("phone", "Phone")}
-      {field("linkedinUrl", "LinkedIn URL", { type: "url" })}
+      {field("phone", "Phone", { required: true })}
+      {field("linkedinUrl", "LinkedIn URL", { required: true, type: "url" })}
 
       <div>
         <label htmlFor="coverLetter" className="block text-sm font-medium text-slate-700">
