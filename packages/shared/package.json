@@ -12,6 +12,8 @@
     "./salary": "./src/salary.ts",
     "./job-list": "./src/job-list.ts",
     "./job-filters": "./src/job-filters.ts",
+    "./loom": "./src/loom.ts",
+    "./audio": "./src/audio.ts",
     "./slug": "./src/slug.ts",
     "./upload": "./src/upload.ts",
     "./schemas/job": "./src/schemas/job.ts",

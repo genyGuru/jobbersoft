@@ -4,6 +4,8 @@ export * from "./pagination";
 export * from "./salary";
 export * from "./slug";
 export * from "./upload";
+export * from "./loom";
+export * from "./audio";
 export * from "./schemas/job";
 export * from "./schemas/application";
 export * from "./schemas/job-question";

@@ -52,6 +52,37 @@ export const jobFormSchema = z
     ),
     descriptionMd: z.string().min(1, "Description is required"),
     status: z.enum(JOB_STATUSES),
+    loomVideoRequired: z.preprocess(
+      (v) => v === true || v === "true" || v === "on" || v === "1",
+      z.boolean(),
+    ),
+    loomVideoInstructions: z.preprocess(
+      (v) => {
+        const cleaned = emptyToNull(v);
+        return cleaned === null ? null : String(cleaned).trim();
+      },
+      z.string().max(2000).nullable(),
+    ),
+    audioRecordingRequired: z.preprocess(
+      (v) => v === true || v === "true" || v === "on" || v === "1",
+      z.boolean(),
+    ),
+    audioRecordingMaxMinutes: z.preprocess(
+      (v) => {
+        const cleaned = emptyToNull(v);
+        if (cleaned === null) return null;
+        const n = Number(cleaned);
+        return Number.isNaN(n) ? null : Math.trunc(n);
+      },
+      z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
+    ),
+    audioRecordingInstructions: z.preprocess(
+      (v) => {
+        const cleaned = emptyToNull(v);
+        return cleaned === null ? null : String(cleaned).trim();
+      },
+      z.string().max(2000).nullable(),
+    ),
     closesAt: z.preprocess(
       (v) => {
         const cleaned = emptyToNull(v);
@@ -81,6 +112,38 @@ export const jobFormSchema = z
         code: z.ZodIssueCode.custom,
         message: "Select a currency when entering a salary range",
         path: ["salaryCurrency"],
+      });
+    }
+
+    if (data.loomVideoRequired && !data.loomVideoInstructions) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Add instructions for applicants when Loom video is required",
+        path: ["loomVideoInstructions"],
+      });
+    }
+
+    if (data.loomVideoRequired && data.audioRecordingRequired) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choose either video introduction or audio recording, not both",
+        path: ["audioRecordingRequired"],
+      });
+    }
+
+    if (data.audioRecordingRequired && data.audioRecordingMaxMinutes == null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Select a maximum recording length (1, 2, or 3 minutes)",
+        path: ["audioRecordingMaxMinutes"],
+      });
+    }
+
+    if (data.audioRecordingRequired && !data.audioRecordingInstructions) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Add instructions for applicants when audio recording is required",
+        path: ["audioRecordingInstructions"],
       });
     }
   });

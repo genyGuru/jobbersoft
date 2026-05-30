@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
-import { createApplication, listJobQuestions, prisma } from "@jobbersoft/database";
+import { createApplication, listJobQuestions, prisma, updateApplicationStoragePaths } from "@jobbersoft/database";
 import {
   applicationFormSchema,
 } from "@jobbersoft/shared/schemas/application";
@@ -12,12 +12,22 @@ import {
 import {
   getUploadDir,
   resumeStorageKey,
+  audioStorageKey,
 } from "@jobbersoft/shared/upload";
 import {
   parseApplicationAnswers,
   parseQuestionOptions,
   type ApplicationQuestion,
 } from "@jobbersoft/shared/job-question";
+import { validateLoomVideoUrl } from "@jobbersoft/shared/loom";
+import { validateAudioRecording } from "@jobbersoft/shared/audio";
+
+const applyJobSelect = {
+  id: true,
+  loomVideoRequired: true,
+  audioRecordingRequired: true,
+  audioRecordingMaxMinutes: true,
+} as const;
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +40,7 @@ export async function POST(request: Request) {
 
     const job = await prisma.job.findFirst({
       where: { slug: jobSlug, status: "OPEN" },
+      select: applyJobSelect,
     });
 
     if (!job) {
@@ -56,6 +67,7 @@ export async function POST(request: Request) {
       phone: formData.get("phone") || undefined,
       linkedinUrl: formData.get("linkedinUrl") || undefined,
       coverLetter: formData.get("coverLetter") || undefined,
+      loomVideoUrl: formData.get("loomVideoUrl") || undefined,
     });
 
     if (!data.success) {
@@ -73,6 +85,36 @@ export async function POST(request: Request) {
     );
     if (Object.keys(questionErrors).length > 0) {
       return NextResponse.json({ fieldErrors: questionErrors }, { status: 400 });
+    }
+
+    const loomRaw = formData.get("loomVideoUrl");
+    const loomResult = validateLoomVideoUrl(
+      typeof loomRaw === "string" ? loomRaw : undefined,
+      job.loomVideoRequired,
+    );
+    if (!loomResult.ok) {
+      return NextResponse.json(
+        { fieldErrors: { loomVideoUrl: loomResult.message } },
+        { status: 400 },
+      );
+    }
+
+    const audioRaw = formData.get("audioRecording");
+    const audioFile = audioRaw instanceof File && audioRaw.size > 0 ? audioRaw : null;
+    const audioResult = validateAudioRecording(
+      audioFile,
+      job.audioRecordingRequired,
+      job.audioRecordingMaxMinutes,
+    );
+    if (!audioResult.ok) {
+      return NextResponse.json(
+        { fieldErrors: { audioRecording: audioResult.message } },
+        { status: 400 },
+      );
+    }
+
+    if (job.loomVideoRequired && job.audioRecordingRequired) {
+      return NextResponse.json({ error: "Invalid job configuration" }, { status: 500 });
     }
 
     const resume = formData.get("resume");
@@ -105,6 +147,8 @@ export async function POST(request: Request) {
       phone: data.data.phone || null,
       linkedinUrl: data.data.linkedinUrl || null,
       coverLetter: data.data.coverLetter || null,
+      loomVideoUrl: loomResult.value,
+      audioRecordingPath: "",
       answers: JSON.stringify(answers),
       resumePath: "",
     });
@@ -116,10 +160,17 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(await resume.arrayBuffer());
     await writeFile(fullPath, buffer);
 
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { resumePath: key },
-    });
+    await updateApplicationStoragePaths(application.id, { resumePath: key });
+
+    if (audioResult.value) {
+      const ext = audioResult.value.name.split(".").pop() ?? "webm";
+      const audioKey = audioStorageKey(application.id, ext);
+      const audioFullPath = path.join(uploadRoot, audioKey);
+      await mkdir(path.dirname(audioFullPath), { recursive: true });
+      const audioBuffer = Buffer.from(await audioResult.value.arrayBuffer());
+      await writeFile(audioFullPath, audioBuffer);
+      await updateApplicationStoragePaths(application.id, { audioRecordingPath: audioKey });
+    }
 
     return NextResponse.json({ ok: true, id: application.id });
   } catch (err) {

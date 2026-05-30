@@ -29,6 +29,12 @@ import {
   type QuestionDraft,
 } from "@/components/job-questions-editor";
 import type { JobQuestionInput } from "@jobbersoft/shared/job-question";
+import { DEFAULT_LOOM_VIDEO_INSTRUCTIONS } from "@jobbersoft/shared/loom";
+import {
+  AUDIO_RECORDING_LENGTHS,
+  DEFAULT_AUDIO_RECORDING_INSTRUCTIONS,
+  type AudioRecordingLength,
+} from "@jobbersoft/shared/audio";
 
 type JobFormProps = {
   action: (prev: JobActionState, formData: FormData) => Promise<JobActionState>;
@@ -46,6 +52,11 @@ type JobFormProps = {
     descriptionMd: string;
     status: string;
     closesAt?: Date | null;
+    loomVideoRequired?: boolean;
+    loomVideoInstructions?: string | null;
+    audioRecordingRequired?: boolean;
+    audioRecordingMaxMinutes?: number | null;
+    audioRecordingInstructions?: string | null;
     questions?: JobQuestionInput[];
   };
   submitLabel: string;
@@ -61,6 +72,33 @@ export function JobForm({ action, defaultValues, submitLabel }: JobFormProps) {
   const [questions, setQuestions] = useState<QuestionDraft[]>(() =>
     defaultValues?.questions ? toQuestionDrafts(defaultValues.questions) : [],
   );
+  const [loomRequired, setLoomRequired] = useState(defaultValues?.loomVideoRequired ?? false);
+  const [loomInstructions, setLoomInstructions] = useState(
+    defaultValues?.loomVideoInstructions ?? DEFAULT_LOOM_VIDEO_INSTRUCTIONS,
+  );
+  const [audioRequired, setAudioRequired] = useState(defaultValues?.audioRecordingRequired ?? false);
+  const [audioMaxMinutes, setAudioMaxMinutes] = useState<AudioRecordingLength>(
+    (defaultValues?.audioRecordingMaxMinutes as AudioRecordingLength | undefined) ?? 2,
+  );
+  const [audioInstructions, setAudioInstructions] = useState(
+    defaultValues?.audioRecordingInstructions ?? DEFAULT_AUDIO_RECORDING_INSTRUCTIONS,
+  );
+
+  function enableVideo() {
+    setLoomRequired(true);
+    setAudioRequired(false);
+    if (!loomInstructions.trim()) {
+      setLoomInstructions(DEFAULT_LOOM_VIDEO_INSTRUCTIONS);
+    }
+  }
+
+  function enableAudio() {
+    setAudioRequired(true);
+    setLoomRequired(false);
+    if (!audioInstructions.trim()) {
+      setAudioInstructions(DEFAULT_AUDIO_RECORDING_INSTRUCTIONS);
+    }
+  }
 
   const questionsJson = JSON.stringify(serializeQuestions(questions));
 
@@ -320,6 +358,112 @@ export function JobForm({ action, defaultValues, submitLabel }: JobFormProps) {
           <p className="mt-1 text-sm text-red-600">{state.errors.descriptionMd}</p>
         )}
       </div>
+
+      <fieldset className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <legend className="px-1 text-sm font-medium text-slate-700">Applicant recording</legend>
+        <p className="mt-1 text-xs text-slate-500">
+          Optional. Choose video or audio — applicants cannot be asked for both.
+        </p>
+
+        <div className="mt-4 space-y-4">
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="loomVideoRequired"
+              checked={loomRequired}
+              onChange={(e) => (e.target.checked ? enableVideo() : setLoomRequired(false))}
+              className="mt-0.5 rounded border-slate-300 text-brand-600"
+            />
+            <span>
+              Video introduction (Loom link)
+              <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                Applicants paste a Loom share link on the apply form.
+              </span>
+            </span>
+          </label>
+
+          {loomRequired && (
+            <div className="ml-7">
+              <label htmlFor="loomVideoInstructions" className="block text-sm font-medium text-slate-700">
+                Instructions for applicants
+              </label>
+              <textarea
+                id="loomVideoInstructions"
+                name="loomVideoInstructions"
+                rows={3}
+                value={loomInstructions}
+                onChange={(e) => setLoomInstructions(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              {state.errors?.loomVideoInstructions && (
+                <p className="mt-1 text-sm text-red-600">{state.errors.loomVideoInstructions}</p>
+              )}
+            </div>
+          )}
+
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="audioRecordingRequired"
+              checked={audioRequired}
+              onChange={(e) => (e.target.checked ? enableAudio() : setAudioRequired(false))}
+              className="mt-0.5 rounded border-slate-300 text-brand-600"
+            />
+            <span>
+              Audio introduction (in-browser recording)
+              <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                Applicants record audio in the browser and upload the file with their application.
+              </span>
+            </span>
+          </label>
+
+          {audioRequired && (
+            <div className="ml-7">
+              <label htmlFor="audioRecordingMaxMinutes" className="block text-sm font-medium text-slate-700">
+                Maximum length
+              </label>
+              <select
+                id="audioRecordingMaxMinutes"
+                name="audioRecordingMaxMinutes"
+                value={audioMaxMinutes}
+                onChange={(e) => setAudioMaxMinutes(Number(e.target.value) as AudioRecordingLength)}
+                className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {AUDIO_RECORDING_LENGTHS.map((mins) => (
+                  <option key={mins} value={mins}>
+                    {mins} minute{mins === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+              {state.errors?.audioRecordingMaxMinutes && (
+                <p className="mt-1 text-sm text-red-600">{state.errors.audioRecordingMaxMinutes}</p>
+              )}
+              <label htmlFor="audioRecordingInstructions" className="mt-4 block text-sm font-medium text-slate-700">
+                Instructions for applicants
+              </label>
+              <textarea
+                id="audioRecordingInstructions"
+                name="audioRecordingInstructions"
+                rows={3}
+                value={audioInstructions}
+                onChange={(e) => setAudioInstructions(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Shown on the apply page above the recorder. Tell applicants what to cover in their
+                recording.
+              </p>
+              {state.errors?.audioRecordingInstructions && (
+                <p className="mt-1 text-sm text-red-600">{state.errors.audioRecordingInstructions}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {state.errors?.audioRecordingRequired && (
+          <p className="mt-2 text-sm text-red-600">{state.errors.audioRecordingRequired}</p>
+        )}
+      </fieldset>
 
       <JobQuestionsEditor
         questions={questions}

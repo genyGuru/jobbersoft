@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getJobBySlug, incrementJobViewCount } from "@/lib/jobs";
+import { getJobBySlug, incrementJobViewCount, isJobClosed } from "@/lib/jobs";
 import { prisma } from "@jobbersoft/database";
 import { JobDescription } from "@/components/job-description";
 import { JobMeta } from "@/components/job-meta";
@@ -30,7 +30,7 @@ export default async function JobDetailPage({ params }: Props) {
     );
   }
 
-  const isClosed = job.closesAt != null && job.closesAt <= new Date();
+  const isClosed = isJobClosed(job.closesAt);
   if (isClosed) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-8 text-center">
@@ -75,6 +75,46 @@ export default async function JobDetailPage({ params }: Props) {
         />
       </div>
       <JobDescription markdown={job.descriptionMd} />
+      {job.loomVideoRequired && (
+        <div className="mt-8 inline-flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-2.5 text-sm font-medium text-slate-800">
+          <svg
+            className="h-5 w-5 shrink-0 text-brand-600"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+            />
+          </svg>
+          Video introduction required
+        </div>
+      )}
+      {job.audioRecordingRequired && (
+        <div className="mt-8 inline-flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-2.5 text-sm font-medium text-slate-800">
+          <svg
+            className="h-5 w-5 shrink-0 text-brand-600"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"
+            />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 01-14 0v-2" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 19v4" />
+          </svg>
+          Audio introduction required
+        </div>
+      )}
       <div className="mt-10">
         <Link
           href={`/careers/${job.slug}/apply`}

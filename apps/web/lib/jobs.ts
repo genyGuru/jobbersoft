@@ -23,13 +23,16 @@ const jobDetailSelect = {
   status: true,
   viewCount: true,
   closesAt: true,
+  loomVideoRequired: true,
+  loomVideoInstructions: true,
+  audioRecordingRequired: true,
+  audioRecordingMaxMinutes: true,
+  audioRecordingInstructions: true,
   publishedAt: true,
   createdById: true,
   createdAt: true,
   updatedAt: true,
-} satisfies Prisma.JobSelect;
-
-export type JobDetail = Prisma.JobGetPayload<{ select: typeof jobDetailSelect }>;
+} as const;
 
 const openJobListSelect = {
   id: true,
@@ -50,6 +53,19 @@ const openJobListSelect = {
 } as const;
 
 export type OpenJobListItem = Prisma.JobGetPayload<{ select: typeof openJobListSelect }>;
+
+export async function getJobBySlug(slug: string) {
+  return prisma.job.findUnique({
+    where: { slug },
+    select: jobDetailSelect,
+  });
+}
+
+export type JobDetail = NonNullable<Awaited<ReturnType<typeof getJobBySlug>>>;
+
+export function isJobClosed(closesAt: Date | null): boolean {
+  return closesAt !== null && closesAt <= new Date();
+}
 
 export async function listOpenJobs(page: number, filters: JobListFilters = {}) {
   const where = buildOpenJobListWhere(filters);
@@ -101,13 +117,6 @@ export async function getOpenJobBySlug(slug: string) {
       },
       _count: { select: { applications: true } },
     },
-  });
-}
-
-export async function getJobBySlug(slug: string): Promise<JobDetail | null> {
-  return prisma.job.findUnique({
-    where: { slug },
-    select: jobDetailSelect,
   });
 }
 

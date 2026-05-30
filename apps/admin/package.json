@@ -13,6 +13,7 @@
   "dependencies": {
     "@jobbersoft/database": "*",
     "@jobbersoft/shared": "*",
+    "@prisma/client": "^6.19.3",
     "bcryptjs": "^2.4.3",
     "next": "^15.3.3",
     "next-auth": "^5.0.0-beta.28",

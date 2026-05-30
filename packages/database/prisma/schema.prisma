@@ -31,6 +31,11 @@ model Job {
   salaryCurrency String?
   descriptionMd  String
   status         String        @default("DRAFT")
+  loomVideoRequired      Boolean @default(false)
+  loomVideoInstructions  String?
+  audioRecordingRequired Boolean @default(false)
+  audioRecordingMaxMinutes Int?
+  audioRecordingInstructions String?
   viewCount      Int           @default(0)
   closesAt       DateTime?
   publishedAt    DateTime?
@@ -73,6 +78,8 @@ model Application {
   resumePath  String
   linkedinUrl String?
   coverLetter String?
+  loomVideoUrl String?
+  audioRecordingPath String?
   answers     String   @default("{}")
   status      String   @default("NEW")
   createdAt   DateTime @default(now())

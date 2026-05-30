@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { questionFieldName, type ApplicationQuestion } from "@jobbersoft/shared/job-question";
+import { AudioRecorder } from "@/components/audio-recorder";
 
 type ApplyFormProps = {
   jobSlug: string;
   jobTitle: string;
   questions: ApplicationQuestion[];
+  loomVideoRequired?: boolean;
+  loomVideoInstructions?: string | null;
+  audioRecordingRequired?: boolean;
+  audioRecordingMaxMinutes?: number | null;
+  audioRecordingInstructions?: string | null;
 };
 
 type FieldErrors = Record<string, string>;
@@ -141,11 +147,21 @@ function QuestionField({
   }
 }
 
-export function ApplyForm({ jobSlug, jobTitle, questions }: ApplyFormProps) {
+export function ApplyForm({
+  jobSlug,
+  jobTitle,
+  questions,
+  loomVideoRequired = false,
+  loomVideoInstructions,
+  audioRecordingRequired = false,
+  audioRecordingMaxMinutes = 2,
+  audioRecordingInstructions,
+}: ApplyFormProps) {
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -153,9 +169,18 @@ export function ApplyForm({ jobSlug, jobTitle, questions }: ApplyFormProps) {
     setFormError(null);
     setSubmitting(true);
 
+    if (audioRecordingRequired && !audioFile) {
+      setErrors({ audioRecording: "Please record your audio introduction" });
+      setSubmitting(false);
+      return;
+    }
+
     const form = e.currentTarget;
     const formData = new FormData(form);
     formData.set("jobSlug", jobSlug);
+    if (audioFile) {
+      formData.set("audioRecording", audioFile);
+    }
 
     try {
       const res = await fetch("/api/applications", {
@@ -229,6 +254,60 @@ export function ApplyForm({ jobSlug, jobTitle, questions }: ApplyFormProps) {
           <p className="mt-1 text-sm text-red-600">{errors.coverLetter}</p>
         )}
       </div>
+
+      {loomVideoRequired && (
+        <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <h2 className="text-sm font-semibold text-slate-800">Video introduction</h2>
+          {loomVideoInstructions && (
+            <p className="whitespace-pre-wrap text-sm text-slate-600">{loomVideoInstructions}</p>
+          )}
+          <div>
+            <label htmlFor="loomVideoUrl" className="block text-sm font-medium text-slate-700">
+              Loom share link <span className="text-red-500"> *</span>
+            </label>
+            <input
+              id="loomVideoUrl"
+              name="loomVideoUrl"
+              type="url"
+              required
+              placeholder="https://www.loom.com/share/..."
+              className={inputClass(errors.loomVideoUrl)}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Record on{" "}
+              <a
+                href="https://www.loom.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-600 hover:underline"
+              >
+                loom.com
+              </a>
+              , click Share, and paste the link here.
+            </p>
+            {errors.loomVideoUrl && (
+              <p className="mt-1 text-sm text-red-600">{errors.loomVideoUrl}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {audioRecordingRequired && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-800">Audio introduction</h2>
+          {audioRecordingInstructions && (
+            <p className="whitespace-pre-wrap text-sm text-slate-600">{audioRecordingInstructions}</p>
+          )}
+          <p className="text-sm text-slate-600">
+            Record in your browser (max {audioRecordingMaxMinutes ?? 2} min).
+          </p>
+          <AudioRecorder
+            maxMinutes={audioRecordingMaxMinutes ?? 2}
+            onRecordingChange={setAudioFile}
+            error={errors.audioRecording}
+          />
+        </div>
+      )}
 
       {questions.length > 0 && (
         <div className="space-y-4 border-t border-slate-200 pt-5">

@@ -50,8 +50,47 @@ function parseJobForm(formData: FormData) {
     salaryCurrency: formData.get("salaryCurrency"),
     descriptionMd: formData.get("descriptionMd"),
     status: formData.get("status"),
+    loomVideoRequired: formData.get("loomVideoRequired"),
+    loomVideoInstructions: formData.get("loomVideoInstructions") ?? "",
+    audioRecordingRequired: formData.get("audioRecordingRequired"),
+    audioRecordingMaxMinutes: formData.get("audioRecordingMaxMinutes") ?? "",
+    audioRecordingInstructions: formData.get("audioRecordingInstructions") ?? "",
     closesAt: formData.get("closesAt") ?? "",
   });
+}
+
+function normalizeRecordingFields(data: {
+  loomVideoRequired: boolean;
+  loomVideoInstructions: string | null;
+  audioRecordingRequired: boolean;
+  audioRecordingMaxMinutes: 1 | 2 | 3 | null;
+  audioRecordingInstructions: string | null;
+}) {
+  if (data.loomVideoRequired) {
+    return {
+      loomVideoRequired: true,
+      loomVideoInstructions: data.loomVideoInstructions,
+      audioRecordingRequired: false,
+      audioRecordingMaxMinutes: null,
+      audioRecordingInstructions: null,
+    };
+  }
+  if (data.audioRecordingRequired) {
+    return {
+      loomVideoRequired: false,
+      loomVideoInstructions: null,
+      audioRecordingRequired: true,
+      audioRecordingMaxMinutes: data.audioRecordingMaxMinutes,
+      audioRecordingInstructions: data.audioRecordingInstructions,
+    };
+  }
+  return {
+    loomVideoRequired: false,
+    loomVideoInstructions: null,
+    audioRecordingRequired: false,
+    audioRecordingMaxMinutes: null,
+    audioRecordingInstructions: null,
+  };
 }
 
 function parseQuestions(formData: FormData): {
@@ -113,11 +152,13 @@ export async function createJob(
   }
 
   const data = parsed.data;
+  const jobData = normalizeRecordingFields(data);
   const slug = await resolveUniqueSlug(data.slug || slugify(data.title));
 
   const job = await prisma.job.create({
     data: {
       ...data,
+      ...jobData,
       slug,
       publishedAt: data.status === "OPEN" ? new Date() : null,
     },
@@ -150,6 +191,7 @@ export async function updateJob(
   }
 
   const data = parsed.data;
+  const jobData = normalizeRecordingFields(data);
   const slug = data.slug || slugify(data.title);
   const existing = await prisma.job.findFirst({
     where: { slug: data.slug, NOT: { id } },
@@ -166,7 +208,7 @@ export async function updateJob(
 
   await prisma.job.update({
     where: { id },
-    data: { ...data, publishedAt },
+    data: { ...data, ...jobData, publishedAt },
   });
 
   await saveJobQuestions(id, questions);

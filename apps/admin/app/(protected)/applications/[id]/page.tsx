@@ -15,15 +15,36 @@ import { updateApplicationStatus } from "@/lib/actions/applications";
 
 type Props = { params: Promise<{ id: string }> };
 
+const applicationDetailSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  linkedinUrl: true,
+  coverLetter: true,
+  loomVideoUrl: true,
+  audioRecordingPath: true,
+  answers: true,
+  resumePath: true,
+  status: true,
+  createdAt: true,
+  job: {
+    select: {
+      title: true,
+      questions: {
+        orderBy: { sortOrder: "asc" as const },
+        select: { id: true, label: true, type: true },
+      },
+    },
+  },
+} as const;
+
 export default async function ApplicationDetailPage({ params }: Props) {
   const { id } = await params;
   const application = await prisma.application.findUnique({
     where: { id },
-    include: {
-      job: {
-        include: { questions: { orderBy: { sortOrder: "asc" } } },
-      },
-    },
+    select: applicationDetailSelect,
   });
 
   if (!application) notFound();
@@ -31,7 +52,7 @@ export default async function ApplicationDetailPage({ params }: Props) {
   const answers = parseAnswersJson(application.answers);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-4xl">
       <Link href="/applications" className="text-sm text-brand-600 hover:underline">
         ← All applications
       </Link>
@@ -89,17 +110,49 @@ export default async function ApplicationDetailPage({ params }: Props) {
           </section>
         )}
 
+        {application.audioRecordingPath && (
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Audio introduction</h2>
+            <audio
+              controls
+              src={`/api/applications/${application.id}/audio`}
+              className="mt-3 w-full"
+            />
+          </section>
+        )}
+
+        {application.loomVideoUrl && (
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Video introduction</h2>
+            <a
+              href={application.loomVideoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-sm text-brand-600 hover:underline"
+            >
+              Open Loom video
+            </a>
+          </section>
+        )}
+
         <section className="rounded-lg border border-slate-200 bg-white p-6">
           <h2 className="font-semibold">Resume</h2>
           {application.resumePath ? (
-            <a
-              href={`/api/applications/${application.id}/resume`}
-              className="mt-3 inline-block text-sm text-brand-600 hover:underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Download PDF
-            </a>
+            <>
+              <iframe
+                src={`/api/applications/${application.id}/resume`}
+                title={`${application.firstName} ${application.lastName} resume`}
+                className="mt-3 h-[min(80vh,900px)] w-full rounded-lg border border-slate-200 bg-slate-50"
+              />
+              <a
+                href={`/api/applications/${application.id}/resume`}
+                className="mt-3 inline-block text-sm text-brand-600 hover:underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open PDF in new tab
+              </a>
+            </>
           ) : (
             <p className="mt-3 text-sm text-slate-500">No resume on file</p>
           )}

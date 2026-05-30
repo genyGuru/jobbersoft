@@ -29,7 +29,16 @@ export default async function ApplyPage({ params }: Props) {
       </Link>
       <h1 className="mt-4 text-2xl font-bold">Apply</h1>
       <div className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
-        <ApplyForm jobSlug={job.slug} jobTitle={job.title} questions={questions} />
+        <ApplyForm
+          jobSlug={job.slug}
+          jobTitle={job.title}
+          questions={questions}
+          loomVideoRequired={job.loomVideoRequired}
+          loomVideoInstructions={job.loomVideoInstructions}
+          audioRecordingRequired={job.audioRecordingRequired}
+          audioRecordingMaxMinutes={job.audioRecordingMaxMinutes}
+          audioRecordingInstructions={job.audioRecordingInstructions}
+        />
       </div>
     </div>
   );

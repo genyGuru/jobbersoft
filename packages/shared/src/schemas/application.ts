@@ -12,6 +12,7 @@ export const applicationFormSchema = z.object({
     .optional()
     .or(z.literal("")),
   coverLetter: z.string().max(5000).optional().or(z.literal("")),
+  loomVideoUrl: z.string().max(500).optional().or(z.literal("")),
 });
 
 export type ApplicationFormInput = z.infer<typeof applicationFormSchema>;

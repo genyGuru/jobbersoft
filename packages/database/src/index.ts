@@ -2,7 +2,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import type { JobQuestion } from "@prisma/client";
 
 /** Bump when Prisma schema changes so dev HMR does not keep an outdated client. */
-const PRISMA_SCHEMA_VERSION = "20250529-job-filters";
+const PRISMA_SCHEMA_VERSION = "20250530-audio-instructions";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -39,6 +39,30 @@ function jobHasFilterFields(): boolean {
     ?.fields.some((field) => field.name === "workMode") ?? false;
 }
 
+function jobHasLoomFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Job")
+    ?.fields.some((field) => field.name === "loomVideoRequired") ?? false;
+}
+
+function applicationHasLoomField(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Application")
+    ?.fields.some((field) => field.name === "loomVideoUrl") ?? false;
+}
+
+function jobHasAudioFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Job")
+    ?.fields.some((field) => field.name === "audioRecordingRequired") ?? false;
+}
+
+function applicationHasAudioField(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Application")
+    ?.fields.some((field) => field.name === "audioRecordingPath") ?? false;
+}
+
 function isPrismaClientCurrent(client: PrismaClient): boolean {
   return (
     "jobQuestion" in client &&
@@ -46,7 +70,11 @@ function isPrismaClientCurrent(client: PrismaClient): boolean {
     applicationHasAnswersField() &&
     jobHasSalaryFields() &&
     jobHasStatsFields() &&
-    jobHasFilterFields()
+    jobHasFilterFields() &&
+    jobHasLoomFields() &&
+    applicationHasLoomField() &&
+    jobHasAudioFields() &&
+    applicationHasAudioField()
   );
 }
 
@@ -91,6 +119,8 @@ export type CreateApplicationInput = {
   phone: string | null;
   linkedinUrl: string | null;
   coverLetter: string | null;
+  loomVideoUrl: string | null;
+  audioRecordingPath: string | null;
   answers: string;
   resumePath: string;
 };
@@ -98,6 +128,16 @@ export type CreateApplicationInput = {
 export function createApplication(input: CreateApplicationInput) {
   return prisma.application.create({
     data: input as Prisma.ApplicationUncheckedCreateInput,
+  });
+}
+
+export function updateApplicationStoragePaths(
+  id: string,
+  paths: { resumePath?: string; audioRecordingPath?: string },
+) {
+  return prisma.application.update({
+    where: { id },
+    data: paths as Prisma.ApplicationUncheckedUpdateInput,
   });
 }
 

@@ -38,6 +38,11 @@ export default async function EditJobPage({ params }: Props) {
             descriptionMd: job.descriptionMd,
             status: job.status,
             closesAt: job.closesAt,
+            loomVideoRequired: job.loomVideoRequired,
+            loomVideoInstructions: job.loomVideoInstructions,
+            audioRecordingRequired: job.audioRecordingRequired,
+            audioRecordingMaxMinutes: job.audioRecordingMaxMinutes,
+            audioRecordingInstructions: job.audioRecordingInstructions,
             questions: job.questions.map((q) => ({
               label: q.label,
               type: q.type as QuestionType,
