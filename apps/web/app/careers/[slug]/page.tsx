@@ -72,7 +72,6 @@ export default async function JobDetailPage({ params }: Props) {
           publishedAt={job.publishedAt}
           closesAt={job.closesAt}
           applicationCount={_count.applications}
-          viewCount={job.viewCount + 1}
         />
       </div>
       <JobDescription markdown={job.descriptionMd} />

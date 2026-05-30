@@ -12,7 +12,6 @@ export function JobListCard({ job }: JobListCardProps) {
     publishedAt: job.publishedAt,
     closesAt: job.closesAt,
     applicationCount: job._count.applications,
-    viewCount: job.viewCount,
   });
 
   return (
