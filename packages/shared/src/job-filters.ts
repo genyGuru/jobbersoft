@@ -113,7 +113,12 @@ function applyJobListFilterConditions(filters: JobListFilters): Prisma.JobWhereI
   }
 
   if (filters.country) {
-    and.push({ country: filters.country });
+    and.push({
+      OR: [
+        { country: filters.country },
+        { locationsJson: { contains: `"countryCode":"${filters.country}"` } },
+      ],
+    });
   }
 
   if (filters.department) {

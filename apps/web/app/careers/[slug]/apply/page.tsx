@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { parseQuestionOptions } from "@jobbersoft/shared/job-question";
+import { loadStoredJobLanguages } from "@jobbersoft/shared/job-languages";
 import { getOpenJobBySlug } from "@/lib/jobs";
 import { ApplyForm } from "@/components/apply-form";
 
@@ -21,6 +22,7 @@ export default async function ApplyPage({ params }: Props) {
     required: q.required,
     options: parseQuestionOptions(q.options),
   }));
+  const requiredLanguages = loadStoredJobLanguages(job.languagesJson);
 
   return (
     <div className="max-w-xl">
@@ -38,6 +40,7 @@ export default async function ApplyPage({ params }: Props) {
           audioRecordingRequired={job.audioRecordingRequired}
           audioRecordingMaxMinutes={job.audioRecordingMaxMinutes}
           audioRecordingInstructions={job.audioRecordingInstructions}
+          requiredLanguages={requiredLanguages}
         />
       </div>
     </div>

@@ -13,6 +13,7 @@ const jobDetailSelect = {
   title: true,
   department: true,
   location: true,
+  languagesJson: true,
   workMode: true,
   country: true,
   employmentType: true,

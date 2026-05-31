@@ -4,6 +4,8 @@ import { signOutAction } from "@/lib/actions/auth";
 
 const links = [
   { href: "/", label: "Dashboard" },
+  { href: "/home-page", label: "Home page" },
+  { href: "/about-us", label: "About us" },
   { href: "/jobs", label: "Jobs" },
   { href: "/applications", label: "Applications" },
 ];

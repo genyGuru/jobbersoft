@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@jobbersoft/database";
-import { parseQuestionOptions, type QuestionType } from "@jobbersoft/shared";
+import { parseQuestionOptions, parseStoredJobLocations, loadStoredJobLanguages, type QuestionType } from "@jobbersoft/shared";
 import { updateJob, deleteJob } from "@/lib/actions/jobs";
 import { JobForm } from "@/components/job-form";
 import { DeleteJobButton } from "@/components/delete-job-button";
@@ -28,9 +28,9 @@ export default async function EditJobPage({ params }: Props) {
             title: job.title,
             slug: job.slug,
             department: job.department,
-            location: job.location,
+            locations: parseStoredJobLocations(job.location, job.locationsJson),
+            languages: loadStoredJobLanguages(job.languagesJson),
             workMode: job.workMode ?? "",
-            country: job.country ?? "",
             employmentType: job.employmentType ?? "",
             salaryMin: job.salaryMin,
             salaryMax: job.salaryMax,

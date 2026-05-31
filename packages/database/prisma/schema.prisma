@@ -23,6 +23,8 @@ model Job {
   title          String
   department     String
   location       String
+  locationsJson  String?
+  languagesJson  String?
   workMode       String?
   country        String?
   employmentType String?
@@ -75,16 +77,25 @@ model Application {
   lastName    String
   email       String
   phone       String?
+  country     String?
+  city        String?
   resumePath  String
   linkedinUrl String?
   coverLetter String?
   loomVideoUrl String?
   audioRecordingPath String?
   answers     String   @default("{}")
+  languageLevelsJson String?
   status      String   @default("NEW")
   createdAt   DateTime @default(now())
 
   @@index([jobId])
   @@index([status])
   @@index([createdAt])
+}
+
+model SiteContent {
+  slug        String   @id
+  contentJson String
+  updatedAt   DateTime @updatedAt
 }

@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { prisma } from "@jobbersoft/database";
+import { prisma, toJobCreateInput, toJobUpdateInput, type JobPersistInput } from "@jobbersoft/database";
 import {
   jobFormSchema,
   jobQuestionsSchema,
   slugify,
   slugWithSuffix,
   serializeQuestionOptions,
+  deriveJobCountryFromLocations,
+  formatJobLocationsDisplay,
+  type JobFormInput,
   type JobQuestionInput,
 } from "@jobbersoft/shared";
 
@@ -41,9 +44,9 @@ function parseJobForm(formData: FormData) {
     title,
     slug: rawSlug || slugify(String(title ?? "")),
     department: formData.get("department"),
-    location: formData.get("location"),
+    locationsJson: formData.get("locationsJson"),
+    languagesJson: formData.get("languagesJson"),
     workMode: formData.get("workMode") ?? "",
-    country: formData.get("country") ?? "",
     employmentType: formData.get("employmentType") ?? "",
     salaryMin: formData.get("salaryMin"),
     salaryMax: formData.get("salaryMax"),
@@ -65,7 +68,13 @@ function normalizeRecordingFields(data: {
   audioRecordingRequired: boolean;
   audioRecordingMaxMinutes: 1 | 2 | 3 | null;
   audioRecordingInstructions: string | null;
-}) {
+}): {
+  loomVideoRequired: boolean;
+  loomVideoInstructions: string | null;
+  audioRecordingRequired: boolean;
+  audioRecordingMaxMinutes: 1 | 2 | 3 | null;
+  audioRecordingInstructions: string | null;
+} {
   if (data.loomVideoRequired) {
     return {
       loomVideoRequired: true,
@@ -90,6 +99,43 @@ function normalizeRecordingFields(data: {
     audioRecordingRequired: false,
     audioRecordingMaxMinutes: null,
     audioRecordingInstructions: null,
+  };
+}
+
+function buildJobPersistData(
+  data: JobFormInput,
+  slug: string,
+  locationFields: {
+    location: string;
+    locationsJson: string;
+    country: ReturnType<typeof deriveJobCountryFromLocations>;
+  },
+  recordingFields: ReturnType<typeof normalizeRecordingFields>,
+  publishedAt: Date | null,
+): JobPersistInput {
+  return {
+    title: data.title,
+    slug,
+    department: data.department,
+    location: locationFields.location,
+    locationsJson: locationFields.locationsJson,
+    languagesJson:
+      data.languagesJson.length > 0 ? JSON.stringify(data.languagesJson) : null,
+    country: locationFields.country,
+    workMode: data.workMode,
+    employmentType: data.employmentType,
+    salaryMin: data.salaryMin,
+    salaryMax: data.salaryMax,
+    salaryCurrency: data.salaryCurrency,
+    descriptionMd: data.descriptionMd,
+    status: data.status,
+    closesAt: data.closesAt,
+    loomVideoRequired: recordingFields.loomVideoRequired,
+    loomVideoInstructions: recordingFields.loomVideoInstructions,
+    audioRecordingRequired: recordingFields.audioRecordingRequired,
+    audioRecordingMaxMinutes: recordingFields.audioRecordingMaxMinutes,
+    audioRecordingInstructions: recordingFields.audioRecordingInstructions,
+    publishedAt,
   };
 }
 
@@ -154,14 +200,22 @@ export async function createJob(
   const data = parsed.data;
   const jobData = normalizeRecordingFields(data);
   const slug = await resolveUniqueSlug(data.slug || slugify(data.title));
+  const locationFields = {
+    location: formatJobLocationsDisplay(data.locationsJson),
+    locationsJson: JSON.stringify(data.locationsJson),
+    country: deriveJobCountryFromLocations(data.locationsJson),
+  };
 
   const job = await prisma.job.create({
-    data: {
-      ...data,
-      ...jobData,
-      slug,
-      publishedAt: data.status === "OPEN" ? new Date() : null,
-    },
+    data: toJobCreateInput(
+      buildJobPersistData(
+        data,
+        slug,
+        locationFields,
+        jobData,
+        data.status === "OPEN" ? new Date() : null,
+      ),
+    ),
   });
 
   await saveJobQuestions(job.id, questions);
@@ -193,6 +247,11 @@ export async function updateJob(
   const data = parsed.data;
   const jobData = normalizeRecordingFields(data);
   const slug = data.slug || slugify(data.title);
+  const locationFields = {
+    location: formatJobLocationsDisplay(data.locationsJson),
+    locationsJson: JSON.stringify(data.locationsJson),
+    country: deriveJobCountryFromLocations(data.locationsJson),
+  };
   const existing = await prisma.job.findFirst({
     where: { slug: data.slug, NOT: { id } },
   });
@@ -208,7 +267,7 @@ export async function updateJob(
 
   await prisma.job.update({
     where: { id },
-    data: { ...data, ...jobData, publishedAt },
+    data: toJobUpdateInput(buildJobPersistData(data, slug, locationFields, jobData, publishedAt)),
   });
 
   await saveJobQuestions(id, questions);

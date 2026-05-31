@@ -4,17 +4,15 @@ import { useActionState, useEffect, useState } from "react";
 import {
   EMPLOYMENT_TYPES,
   EMPLOYMENT_TYPE_LABELS,
-  JOB_COUNTRIES,
-  JOB_COUNTRY_LABELS,
   JOB_STATUSES,
   JOB_STATUS_LABELS,
   WORK_MODES,
   WORK_MODE_LABELS,
   type EmploymentType,
-  type JobCountry,
   type JobStatus,
   type WorkMode,
 } from "@jobbersoft/shared/constants";
+import type { JobLocation } from "@jobbersoft/shared";
 import {
   SALARY_CURRENCIES,
   SALARY_CURRENCY_LABELS,
@@ -22,13 +20,15 @@ import {
 } from "@jobbersoft/shared/salary";
 import { slugify } from "@jobbersoft/shared/slug";
 import type { JobActionState } from "@/lib/actions/jobs";
-import {
-  JobQuestionsEditor,
+import { JobQuestionsEditor,
   serializeQuestions,
   toQuestionDrafts,
   type QuestionDraft,
 } from "@/components/job-questions-editor";
+import { JobLocationPicker } from "@/components/job-location-picker";
+import { JobLanguagesEditor } from "@/components/job-languages-editor";
 import type { JobQuestionInput } from "@jobbersoft/shared/job-question";
+import type { JobLanguageRequirement } from "@jobbersoft/shared/job-languages";
 import { DEFAULT_LOOM_VIDEO_INSTRUCTIONS } from "@jobbersoft/shared/loom";
 import {
   AUDIO_RECORDING_LENGTHS,
@@ -42,9 +42,9 @@ type JobFormProps = {
     title: string;
     slug: string;
     department: string;
-    location: string;
+    locations?: JobLocation[];
+    languages?: JobLanguageRequirement[];
     workMode: string;
-    country: string;
     employmentType: string;
     salaryMin?: number | null;
     salaryMax?: number | null;
@@ -163,51 +163,35 @@ export function JobForm({ action, defaultValues, submitLabel }: JobFormProps) {
       </div>
 
       <Field label="Department" name="department" defaultValue={defaultValues?.department} error={state.errors?.department} required />
-      <Field label="Location" name="location" defaultValue={defaultValues?.location} error={state.errors?.location} required />
+      <JobLocationPicker
+        defaultLocations={defaultValues?.locations}
+        error={state.errors?.locationsJson}
+      />
+      <JobLanguagesEditor
+        defaultLanguages={defaultValues?.languages}
+        error={state.errors?.languagesJson}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="workMode" className="block text-sm font-medium text-slate-700">
-            Work mode <span className="font-normal text-slate-400">(optional)</span>
-          </label>
-          <select
-            id="workMode"
-            name="workMode"
-            defaultValue={defaultValues?.workMode ?? ""}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="">Not specified</option>
-            {WORK_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {WORK_MODE_LABELS[mode as WorkMode]}
-              </option>
-            ))}
-          </select>
-          {state.errors?.workMode && (
-            <p className="mt-1 text-sm text-red-600">{state.errors.workMode}</p>
-          )}
-        </div>
-        <div>
-          <label htmlFor="country" className="block text-sm font-medium text-slate-700">
-            Country <span className="font-normal text-slate-400">(optional)</span>
-          </label>
-          <select
-            id="country"
-            name="country"
-            defaultValue={defaultValues?.country ?? ""}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="">Not specified</option>
-            {JOB_COUNTRIES.map((code) => (
-              <option key={code} value={code}>
-                {JOB_COUNTRY_LABELS[code as JobCountry]}
-              </option>
-            ))}
-          </select>
-          {state.errors?.country && (
-            <p className="mt-1 text-sm text-red-600">{state.errors.country}</p>
-          )}
-        </div>
+      <div>
+        <label htmlFor="workMode" className="block text-sm font-medium text-slate-700">
+          Work mode <span className="font-normal text-slate-400">(optional)</span>
+        </label>
+        <select
+          id="workMode"
+          name="workMode"
+          defaultValue={defaultValues?.workMode ?? ""}
+          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">Not specified</option>
+          {WORK_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {WORK_MODE_LABELS[mode as WorkMode]}
+            </option>
+          ))}
+        </select>
+        {state.errors?.workMode && (
+          <p className="mt-1 text-sm text-red-600">{state.errors.workMode}</p>
+        )}
       </div>
 
       <div>

@@ -21,9 +21,14 @@ import {
 } from "@jobbersoft/shared/job-question";
 import { validateLoomVideoUrl } from "@jobbersoft/shared/loom";
 import { validateAudioRecording } from "@jobbersoft/shared/audio";
+import {
+  loadStoredJobLanguages,
+  parseApplicationLanguageLevelsInput,
+} from "@jobbersoft/shared/job-languages";
 
 const applyJobSelect = {
   id: true,
+  languagesJson: true,
   loomVideoRequired: true,
   audioRecordingRequired: true,
   audioRecordingMaxMinutes: true,
@@ -64,7 +69,9 @@ export async function POST(request: Request) {
       firstName: formData.get("firstName"),
       lastName: formData.get("lastName"),
       email: formData.get("email"),
-      phone: formData.get("phone") || undefined,
+      phone: formData.get("phone"),
+      country: formData.get("country"),
+      city: formData.get("city"),
       linkedinUrl: formData.get("linkedinUrl") || undefined,
       coverLetter: formData.get("coverLetter") || undefined,
       loomVideoUrl: formData.get("loomVideoUrl") || undefined,
@@ -85,6 +92,13 @@ export async function POST(request: Request) {
     );
     if (Object.keys(questionErrors).length > 0) {
       return NextResponse.json({ fieldErrors: questionErrors }, { status: 400 });
+    }
+
+    const requiredLanguages = loadStoredJobLanguages(job.languagesJson);
+    const { levels: languageLevels, fieldErrors: languageErrors } =
+      parseApplicationLanguageLevelsInput(formData.get("languageLevelsJson"), requiredLanguages);
+    if (Object.keys(languageErrors).length > 0) {
+      return NextResponse.json({ fieldErrors: languageErrors }, { status: 400 });
     }
 
     const loomRaw = formData.get("loomVideoUrl");
@@ -144,12 +158,16 @@ export async function POST(request: Request) {
       firstName: data.data.firstName,
       lastName: data.data.lastName,
       email: data.data.email,
-      phone: data.data.phone || null,
+      phone: data.data.phone.trim(),
+      country: data.data.country,
+      city: data.data.city.trim(),
       linkedinUrl: data.data.linkedinUrl || null,
       coverLetter: data.data.coverLetter || null,
       loomVideoUrl: loomResult.value,
       audioRecordingPath: "",
       answers: JSON.stringify(answers),
+      languageLevelsJson:
+        languageLevels.length > 0 ? JSON.stringify(languageLevels) : null,
       resumePath: "",
     });
 

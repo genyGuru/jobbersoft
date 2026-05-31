@@ -2,7 +2,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import type { JobQuestion } from "@prisma/client";
 
 /** Bump when Prisma schema changes so dev HMR does not keep an outdated client. */
-const PRISMA_SCHEMA_VERSION = "20250530-audio-instructions";
+const PRISMA_SCHEMA_VERSION = "20250531-home-page-content";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -63,9 +63,20 @@ function applicationHasAudioField(): boolean {
     ?.fields.some((field) => field.name === "audioRecordingPath") ?? false;
 }
 
+function applicationHasLocationFields(): boolean {
+  return Prisma.dmmf.datamodel.models
+    .find((model) => model.name === "Application")
+    ?.fields.some((field) => field.name === "country") ?? false;
+}
+
+function hasSiteContentModel(): boolean {
+  return Prisma.dmmf.datamodel.models.some((model) => model.name === "SiteContent");
+}
+
 function isPrismaClientCurrent(client: PrismaClient): boolean {
   return (
     "jobQuestion" in client &&
+    "siteContent" in client &&
     jobQuestionHasOptionsField() &&
     applicationHasAnswersField() &&
     jobHasSalaryFields() &&
@@ -74,7 +85,9 @@ function isPrismaClientCurrent(client: PrismaClient): boolean {
     jobHasLoomFields() &&
     applicationHasLoomField() &&
     jobHasAudioFields() &&
-    applicationHasAudioField()
+    applicationHasAudioField() &&
+    applicationHasLocationFields() &&
+    hasSiteContentModel()
   );
 }
 
@@ -117,11 +130,14 @@ export type CreateApplicationInput = {
   lastName: string;
   email: string;
   phone: string | null;
+  country: string | null;
+  city: string | null;
   linkedinUrl: string | null;
   coverLetter: string | null;
   loomVideoUrl: string | null;
   audioRecordingPath: string | null;
   answers: string;
+  languageLevelsJson: string | null;
   resumePath: string;
 };
 
@@ -164,5 +180,22 @@ export function incrementJobViewCount(jobId: string) {
   });
 }
 
+export function getSiteContent(slug: string) {
+  return prisma.siteContent.findUnique({ where: { slug } });
+}
+
+export function upsertSiteContent(slug: string, contentJson: string) {
+  return prisma.siteContent.upsert({
+    where: { slug },
+    create: { slug, contentJson },
+    update: { contentJson },
+  });
+}
+
 export { Prisma, PrismaClient };
 export type { User, Job, JobQuestion, Application } from "@prisma/client";
+export {
+  toJobCreateInput,
+  toJobUpdateInput,
+  type JobPersistInput,
+} from "./job-persist";

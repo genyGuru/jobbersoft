@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { ABOUT_PAGE_SLUG, DEFAULT_ABOUT_PAGE_CONTENT } from "../../shared/src/about-page";
+import { HOME_PAGE_SLUG, DEFAULT_HOME_PAGE_CONTENT } from "../../shared/src/home-page";
 
 const prisma = new PrismaClient();
 
@@ -279,6 +281,7 @@ async function main() {
   await prisma.application.deleteMany();
   await prisma.jobQuestion.deleteMany();
   await prisma.job.deleteMany();
+  await prisma.siteContent.deleteMany();
   await prisma.user.deleteMany();
 
   const passwordHash = await bcrypt.hash("admin123", 10);
@@ -331,10 +334,34 @@ async function main() {
   const closedCount = jobs.filter((j) => j.status === "CLOSED").length;
   const withQuestions = jobs.filter((j) => j.questions.length > 0).length;
 
+  await prisma.siteContent.upsert({
+    where: { slug: ABOUT_PAGE_SLUG },
+    create: {
+      slug: ABOUT_PAGE_SLUG,
+      contentJson: JSON.stringify(DEFAULT_ABOUT_PAGE_CONTENT),
+    },
+    update: {
+      contentJson: JSON.stringify(DEFAULT_ABOUT_PAGE_CONTENT),
+    },
+  });
+
+  await prisma.siteContent.upsert({
+    where: { slug: HOME_PAGE_SLUG },
+    create: {
+      slug: HOME_PAGE_SLUG,
+      contentJson: JSON.stringify(DEFAULT_HOME_PAGE_CONTENT),
+    },
+    update: {
+      contentJson: JSON.stringify(DEFAULT_HOME_PAGE_CONTENT),
+    },
+  });
+
   console.log("Seed complete:");
   console.log("  Admin: admin@jobbersoft.com / admin123");
   console.log(`  Jobs: ${jobs.length} total (${openCount} open, ${draftCount} draft, ${closedCount} closed)`);
   console.log(`  Jobs with custom questions: ${withQuestions}`);
+  console.log("  About us page: seeded");
+  console.log("  Home page: seeded");
 }
 
 main()

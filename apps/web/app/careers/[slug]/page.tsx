@@ -4,6 +4,7 @@ import { getJobBySlug, incrementJobViewCount, isJobClosed } from "@/lib/jobs";
 import { prisma } from "@jobbersoft/database";
 import { JobDescription } from "@/components/job-description";
 import { JobMeta } from "@/components/job-meta";
+import { JobLanguages } from "@/components/job-languages";
 import { JobListStats } from "@/components/job-list-stats";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -75,6 +76,7 @@ export default async function JobDetailPage({ params }: Props) {
         />
       </div>
       <JobDescription markdown={job.descriptionMd} />
+      <JobLanguages languagesJson={job.languagesJson} />
       {job.loomVideoRequired && (
         <div className="mt-8 inline-flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-2.5 text-sm font-medium text-slate-800">
           <svg

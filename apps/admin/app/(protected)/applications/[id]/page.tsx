@@ -5,9 +5,12 @@ import { prisma } from "@jobbersoft/database";
 import {
   APPLICATION_STATUSES,
   APPLICATION_STATUS_LABELS,
+  applicationCountryLabel,
   parseAnswersJson,
   formatAnswerForDisplay,
   parseQuestionOptions,
+  formatApplicationLanguageLevel,
+  loadStoredApplicationLanguageLevels,
   type ApplicationStatus,
   type QuestionType,
 } from "@jobbersoft/shared";
@@ -21,11 +24,14 @@ const applicationDetailSelect = {
   lastName: true,
   email: true,
   phone: true,
+  country: true,
+  city: true,
   linkedinUrl: true,
   coverLetter: true,
   loomVideoUrl: true,
   audioRecordingPath: true,
   answers: true,
+  languageLevelsJson: true,
   resumePath: true,
   status: true,
   createdAt: true,
@@ -50,6 +56,7 @@ export default async function ApplicationDetailPage({ params }: Props) {
   if (!application) notFound();
 
   const answers = parseAnswersJson(application.answers);
+  const languageLevels = loadStoredApplicationLanguageLevels(application.languageLevelsJson);
 
   return (
     <div className="max-w-4xl">
@@ -67,6 +74,17 @@ export default async function ApplicationDetailPage({ params }: Props) {
           <dl className="mt-3 space-y-2 text-sm">
             <Row label="Email" value={application.email} />
             {application.phone && <Row label="Phone" value={application.phone} />}
+            {(application.city || application.country) && (
+              <Row
+                label="Location"
+                value={[application.city, applicationCountryLabel(application.country)]
+                  .filter(Boolean)
+                  .join(", ")}
+              />
+            )}
+            {application.country && !application.city && (
+              <Row label="Country" value={applicationCountryLabel(application.country) ?? application.country} />
+            )}
             {application.linkedinUrl && (
               <Row
                 label="LinkedIn"
@@ -84,6 +102,17 @@ export default async function ApplicationDetailPage({ params }: Props) {
             )}
           </dl>
         </section>
+
+        {languageLevels.length > 0 && (
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Language skills</h2>
+            <ul className="mt-3 space-y-1 text-sm text-slate-700">
+              {languageLevels.map((item) => (
+                <li key={item.language}>{formatApplicationLanguageLevel(item)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {application.coverLetter && (
           <section className="rounded-lg border border-slate-200 bg-white p-6">

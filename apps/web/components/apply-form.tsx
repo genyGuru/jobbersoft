@@ -4,6 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { questionFieldName, type ApplicationQuestion } from "@jobbersoft/shared/job-question";
 import { AudioRecorder } from "@/components/audio-recorder";
+import { LocationFields } from "@/components/location-fields";
+import { ApplicationLanguageLevels } from "@/components/application-language-levels";
+import type { JobLanguageRequirement } from "@jobbersoft/shared/job-languages";
+import { jobLanguageLabel, languageLevelFieldName } from "@jobbersoft/shared/job-languages";
 
 type ApplyFormProps = {
   jobSlug: string;
@@ -14,6 +18,7 @@ type ApplyFormProps = {
   audioRecordingRequired?: boolean;
   audioRecordingMaxMinutes?: number | null;
   audioRecordingInstructions?: string | null;
+  requiredLanguages?: JobLanguageRequirement[];
 };
 
 type FieldErrors = Record<string, string>;
@@ -156,6 +161,7 @@ export function ApplyForm({
   audioRecordingRequired = false,
   audioRecordingMaxMinutes = 2,
   audioRecordingInstructions,
+  requiredLanguages = [],
 }: ApplyFormProps) {
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -177,6 +183,40 @@ export function ApplyForm({
 
     const form = e.currentTarget;
     const formData = new FormData(form);
+
+    if (requiredLanguages.length > 0) {
+      const raw = formData.get("languageLevelsJson");
+      let parsed: unknown[] = [];
+      if (typeof raw === "string" && raw.trim()) {
+        try {
+          parsed = JSON.parse(raw) as unknown[];
+        } catch {
+          parsed = [];
+        }
+      }
+      if (parsed.length !== requiredLanguages.length) {
+        const languageErrors: FieldErrors = {
+          languageLevelsJson: "Select your level for each required language",
+        };
+        for (const requirement of requiredLanguages) {
+          const hasLevel = parsed.some(
+            (item) =>
+              typeof item === "object" &&
+              item !== null &&
+              "language" in item &&
+              (item as { language: string }).language === requirement.language,
+          );
+          if (!hasLevel) {
+            languageErrors[languageLevelFieldName(requirement.language)] =
+              `Select your ${jobLanguageLabel(requirement.language)} level`;
+          }
+        }
+        setErrors(languageErrors);
+        setSubmitting(false);
+        return;
+      }
+    }
+
     formData.set("jobSlug", jobSlug);
     if (audioFile) {
       formData.set("audioRecording", audioFile);
@@ -237,8 +277,38 @@ export function ApplyForm({
         {field("lastName", "Last name", { required: true })}
       </div>
       {field("email", "Email", { required: true, type: "email" })}
-      {field("phone", "Phone", { required: true })}
-      {field("linkedinUrl", "LinkedIn URL", { required: true, type: "url" })}
+      <LocationFields
+        countryError={errors.country}
+        cityError={errors.city}
+        phoneError={errors.phone}
+      />
+      <div>
+        <label htmlFor="linkedinUrl" className="block text-sm font-medium text-slate-700">
+          LinkedIn profile <span className="text-red-500"> *</span>
+        </label>
+        <input
+          id="linkedinUrl"
+          name="linkedinUrl"
+          type="text"
+          required
+          placeholder="https://www.linkedin.com/in/yourname"
+          className={inputClass(errors.linkedinUrl)}
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          Your public profile link (linkedin.com/in/…). Company or job links are not accepted.
+        </p>
+        {errors.linkedinUrl && (
+          <p className="mt-1 text-sm text-red-600">{errors.linkedinUrl}</p>
+        )}
+      </div>
+
+      {requiredLanguages.length > 0 && (
+        <ApplicationLanguageLevels
+          requiredLanguages={requiredLanguages}
+          error={errors.languageLevelsJson}
+          fieldErrors={errors}
+        />
+      )}
 
       <div>
         <label htmlFor="coverLetter" className="block text-sm font-medium text-slate-700">

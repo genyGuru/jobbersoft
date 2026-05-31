@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { EMPLOYMENT_TYPES, JOB_COUNTRIES, JOB_STATUSES, WORK_MODES } from "../constants";
+import { EMPLOYMENT_TYPES, JOB_STATUSES, WORK_MODES } from "../constants";
+import { jobLocationsSchema } from "../job-locations";
+import { jobLanguagesSchema } from "../job-languages";
 import { SALARY_CURRENCIES } from "../salary";
 
 function emptyToNull(value: unknown): null | unknown {
@@ -28,13 +30,30 @@ export const jobFormSchema = z
         "Use lowercase letters, numbers, and hyphens",
       ),
     department: z.string().min(1, "Department is required").max(100),
-    location: z.string().min(1, "Location is required").max(200),
+    locationsJson: z.preprocess(
+      (v) => {
+        if (typeof v !== "string" || !v.trim()) return [];
+        try {
+          return JSON.parse(v);
+        } catch {
+          return [];
+        }
+      },
+      jobLocationsSchema,
+    ),
+    languagesJson: z.preprocess(
+      (v) => {
+        if (typeof v !== "string" || !v.trim()) return [];
+        try {
+          return JSON.parse(v);
+        } catch {
+          return [];
+        }
+      },
+      jobLanguagesSchema,
+    ),
     workMode: z
       .union([z.enum(WORK_MODES), z.literal("")])
-      .optional()
-      .transform((v) => (!v ? null : v)),
-    country: z
-      .union([z.enum(JOB_COUNTRIES), z.literal("")])
       .optional()
       .transform((v) => (!v ? null : v)),
     employmentType: z
